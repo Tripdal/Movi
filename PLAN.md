@@ -1,0 +1,85 @@
+# Movi: plan
+
+Movi is a browser platform of motion games for kids aged about 4 to 13. A webcam sits on the TV, the child
+stands in front of it, and the game reacts to what their body really does. The promise is **"it actually sees
+you"**. When a feature and that feeling compete, the feeling wins.
+
+This file holds the architecture, the assumptions and the risks. `CLAUDE.md` holds the rules and commands.
+`BACKLOG.md` holds ideas we deliberately do not build yet.
+
+## Architecture
+
+```
+ PoseSource (one of)            tracking pipeline (main thread, pure code)            consumers
+┌─────────────────────┐   ┌───────────────────────────────────────────────────┐   ┌───────────────┐
+│ camera → pose worker │   │ player lock → smoothing → body metrics → gestures │   │ games         │
+│ recording (JSON)     │──▶│        ▲                        ▲                 │──▶│ hand cursor   │
+│ simulated (keyboard) │   │   calibration profile ─ slow drift                │   │ debug overlay │
+└─────────────────────┘   └───────────────────────────────────────────────────┘   └───────────────┘
+     raw landmarks                                                                   PlayerInput API
+```
+
+- **One pipeline, three sources.** Camera, recording and keyboard all produce the same raw landmark frames.
+  Everything after the source is identical, so tests, replays and keyboard play exercise the real gesture code.
+- **`PlayerInput` is the only thing games see**: continuous values, discrete events and joints in player-relative
+  units. Raw MediaPipe output never leaves `src/tracking`.
+- **The unit of length is the player's own torso** (shoulders to hips, written `T`). No threshold is in pixels, so
+  one set of numbers covers a 4-year-old and an adult.
+- **Rendering never waits for tracking.** Pose detection runs in a module worker. The main thread sends a frame only
+  when the worker is idle, always the newest one, and there is no queue.
+- **Games register themselves.** The shell finds `src/games/*/manifest.ts` at build time. A new game is a new folder.
+- **Static site.** Vite build with relative paths, deployed to GitHub Pages. No backend.
+
+| Folder | Holds |
+|---|---|
+| `src/tracking` | camera, worker, filters, player lock, calibration, gestures, `PlayerInput` |
+| `src/engine` | game loop, quality levels, audio, storage, translations, hand cursor, shared UI |
+| `src/games/*` | one folder per game; may import `tracking` and `engine`, never another game (lint rule) |
+| `src/shell` | home, safety and camera setup, settings, running a game, pause and error screens |
+| `src/dev` | debug overlay, recorder, replay, guided test, simulated body |
+
+## Decisions worth knowing
+
+- **MediaPipe is pinned to 0.10.35 on purpose.** From 1.0.0 the web package contains a logger that posts usage
+  metrics to Google, with no documented way to switch it off. That breaks our "no analytics, no third-party requests"
+  rule. 0.10.35 is the newest version without it. A content security policy, a guard in the worker and an
+  automated test also check that nothing leaves our own site.
+- **Up to 3 people are detected**, so the lock can tell the player from a sibling. This makes MediaPipe search for more
+  people on every frame, which costs time. If that hurts on a real laptop, 2 is the next step.
+- **Pose model:** start with "full", drop to "lite" automatically when detection is too slow.
+- **TypeScript 6.0**, because the linter does not support 7 yet.
+
+## Assumptions (cheap to change)
+
+1. Current Chrome or Edge on a laptop is the main target. Firefox and Safari should work but come second.
+2. The camera stops when a game is left, as the rules ask. So the home screen is used with mouse or keyboard, and holding
+   a hand over a button works from camera setup onwards, including pause and finish screens.
+3. Spoken cues use only voices installed on the device, because some browser voices send the text to a server. If there is no
+   local Czech or English voice, sounds and pictures carry the message.
+4. The first milestones have one player at a time.
+5. "Dodge" counts for both a quick lean and a quick side step.
+6. When the knees are hidden, any steady bounce of the body counts as running. That is generous on purpose.
+7. The playground character uses placeholder shapes. Final art starts in M3b.
+8. The working name of the platform is "Movi", from the repository.
+
+## Three biggest technical risks
+
+1. **Starting and stopping a drawn stroke (M2).** A webcam cannot feel a button press, and fast hands blur. Plan: three
+   interchangeable strategies, a test screen, and a choice based on your kids and not on theory.
+2. **Tracking and 3D sharing one weak graphics chip.** Both need the same integrated GPU. Plan: worker, dropped
+   frames, a lighter model, graphics quality that drops first, and measuring on your laptop from M1 on.
+3. **Small, fast, half-visible bodies.** A 4-year-old close to the TV has no visible feet, moves unpredictably and
+   shares the picture with siblings. Plan: use hips and shoulders, body-relative thresholds, a player lock, and tune on
+   your recordings. My numbers before that come from synthetic bodies and prove logic, not feel.
+
+## Working titles
+
+- **Mage game:** Emberwick · Sparks of Alderglen · The Lantern Mages · Wandlight Hollow · Runa and the Quiet Bells
+- **Run-along game:** Dash & Bonk · Hoppity Trail · Zoomberry Run · Puddle Dash · Tumbletrack
+
+None has had a trademark check yet.
+
+## Milestones
+
+M0 foundation → **M1 body tracking (stop)** → M2 drawing in the air (stop) → M3a/b/c mage (three stops) → M4 run-along
+(two stops) → M5 battle mage (stop) → M6 shadow (stop) → M7 polish.
