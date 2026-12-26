@@ -48,8 +48,9 @@ runs the guided test and replays files.
 
 ## Working rules
 
-- Work in milestones and stop after each one with a test checklist of at most 6 points. The user tests with three kids aged
-  4, 7 and 10.
+- The user asked (27 December 2026) to build M2 to M7 without stopping and to test at the end, with three kids aged 4, 7
+  and 10. Hand over with one checklist of at most 6 points. Say which choices are still guesses.
+- `ART.md` is the art direction. Look at every picture yourself, list the five weakest things, fix them, repeat.
 - Never say tracking "works" or "feels good" because tests pass. Say what was tested on synthetic or recorded data and what
   still needs a real person. Report real numbers, also bad ones.
 - Test first for logic. A bug gets a failing test before the fix.

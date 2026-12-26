@@ -60,7 +60,7 @@ This file holds the architecture, the assumptions and the risks. `CLAUDE.md` hol
 4. The first milestones have one player at a time.
 5. "Dodge" counts for both a quick lean and a quick side step.
 6. When the knees are hidden, any steady bounce of the body counts as running. That is generous on purpose.
-7. The playground character uses placeholder shapes. Final art starts in M3b.
+7. Titles in use: **Emberwick** and **Dash & Bonk**. Hero: Pim. All cheap to rename, because they are only text.
 8. The working name of the platform is "Movi", from the repository.
 
 ## Three biggest technical risks
@@ -82,5 +82,21 @@ None has had a trademark check yet.
 
 ## Milestones
 
-M0 foundation → **M1 body tracking (stop)** → M2 drawing in the air (stop) → M3a/b/c mage (three stops) → M4 run-along
-(two stops) → M5 battle mage (stop) → M6 shadow (stop) → M7 polish.
+M0 foundation and M1 body tracking are built. On 27 December 2026 we agreed to build everything else in one go and to test
+afterwards, instead of stopping after each milestone. Choices that were meant to come from tests with the kids are therefore
+first guesses. Each one is a single value or setting, listed under "To be decided by real tests".
+
+| | Contents |
+|---|---|
+| M2 | Shape recogniser, three ways to start and stop a stroke, light wand, coloured sword, test screen |
+| M3 | Emberwick with classic magic: tutorial, five spells, one quest (4 encounters, 3 enemy types, friendly mini-boss), village with one house rebuilt by telekinesis. Finished look on three quality levels |
+| M4 | Dash & Bonk: one world, 5 obstacle types, coins, stars, seeded chunks with guaranteed recovery time, 2 to 4 minutes |
+| M5 | Battle mage: sword tracking, swings, blocks, close-up enemies |
+| M6 | Shadow: sneaking, sidesteps, daggers. Spellbook with more spells, up to 5 equipped |
+| M7 | Performance, sound, balancing, loading, error states, final art pass, licence check, rule check |
+
+Done means: build, types, linter and tests pass; both games can be played from start to finish with simulated input and without
+console errors; the deployed page works; the user has one test checklist of at most 6 points.
+
+Targets on real recordings: 9 of 10 clear jumps and ducks, at most 1 false event per minute of ordinary movement, 8 of 10
+deliberately drawn spells.
