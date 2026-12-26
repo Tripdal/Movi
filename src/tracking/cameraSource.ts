@@ -1,0 +1,222 @@
+import { createBackend, type DetectorBackend } from './detectorBackend';
+import { FrameGate, ModelTuner, Rolling } from './timing';
+import type { ModelName, PoseFrame, PoseSource } from './types';
+
+export type CameraProblem = 'refused' | 'missing' | 'busy' | 'unsupported' | 'insecure' | 'other';
+
+export class CameraError extends Error {
+  constructor(
+    readonly problem: CameraProblem,
+    cause?: unknown,
+  ) {
+    super(`Camera problem: ${problem}`, { cause });
+  }
+}
+
+/** Translates what the browser says into something we can explain with a picture. */
+export function cameraProblem(error: unknown): CameraProblem {
+  const name = error instanceof Error || error instanceof DOMException ? error.name : '';
+  switch (name) {
+    case 'NotAllowedError':
+    case 'SecurityError':
+      return 'refused';
+    case 'NotFoundError':
+    case 'OverconstrainedError':
+      return 'missing';
+    case 'NotReadableError':
+    case 'AbortError':
+      return 'busy';
+    default:
+      return 'other';
+  }
+}
+
+export interface CameraOptions {
+  assetBase: string;
+  deviceId: string;
+  model: ModelName | 'auto';
+  maxPeople: number;
+  /** Asked before switching to the lighter model, so graphics quality can go down first. */
+  mayUseLighterModel?: () => boolean;
+}
+
+export interface CameraInfo {
+  model: ModelName;
+  place: string;
+  delegate: string;
+  width: number;
+  height: number;
+  fps: number;
+}
+
+type FrameMetadata = { captureTime?: number };
+
+/** The webcam as a source of poses. Pictures never leave this class except as landmarks and as the local preview. */
+export class CameraPoseSource implements PoseSource {
+  readonly kind = 'camera';
+  readonly video = document.createElement('video');
+  readonly detectMs = new Rolling(60);
+  readonly gate = new FrameGate();
+  onFrame: ((frame: PoseFrame) => void) | null = null;
+  /** The camera was unplugged or taken away while running. */
+  onProblem: ((problem: CameraProblem) => void) | null = null;
+
+  private stream: MediaStream | null = null;
+  private backend: DetectorBackend | null = null;
+  private model: ModelName;
+  private tuner = new ModelTuner();
+  private wantsLighterModel = false;
+  private stopped = false;
+  private captureT = 0;
+  private callback = 0;
+
+  constructor(private readonly options: CameraOptions) {
+    this.model = options.model === 'auto' ? 'full' : options.model;
+    this.video.muted = true;
+    this.video.playsInline = true;
+  }
+
+  get info(): CameraInfo | null {
+    if (!this.backend || !this.stream) return null;
+    const settings = this.stream.getVideoTracks()[0]?.getSettings();
+    return {
+      model: this.model,
+      place: this.backend.place,
+      delegate: this.backend.delegate,
+      width: this.video.videoWidth,
+      height: this.video.videoHeight,
+      fps: Math.round(settings?.frameRate ?? 0),
+    };
+  }
+
+  /** The camera that is really in use. */
+  get deviceId(): string {
+    return this.stream?.getVideoTracks()[0]?.getSettings().deviceId ?? '';
+  }
+
+  static async list(): Promise<{ id: string; label: string }[]> {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return devices.filter((d) => d.kind === 'videoinput').map((d) => ({ id: d.deviceId, label: d.label }));
+  }
+
+  async start(): Promise<void> {
+    if (!window.isSecureContext) throw new CameraError('insecure');
+    if (typeof navigator.mediaDevices?.getUserMedia !== 'function' || typeof WebAssembly === 'undefined') {
+      throw new CameraError('unsupported');
+    }
+    await this.openCamera();
+    const backend = await createBackend(this.detectorOptions()).catch((error: unknown) => {
+      this.stop();
+      throw new CameraError('unsupported', error);
+    });
+    if (this.stopped) {
+      backend.close();
+      return;
+    }
+    this.backend = backend;
+    this.waitForFrame();
+  }
+
+  stop(): void {
+    this.stopped = true;
+    if ('cancelVideoFrameCallback' in this.video) this.video.cancelVideoFrameCallback(this.callback);
+    else cancelAnimationFrame(this.callback);
+    this.stream?.getTracks().forEach((track) => track.stop());
+    this.stream = null;
+    this.video.srcObject = null;
+    this.backend?.close();
+    this.backend = null;
+  }
+
+  private detectorOptions() {
+    return { assetBase: this.options.assetBase, model: this.model, maxPeople: this.options.maxPeople };
+  }
+
+  private async openCamera(): Promise<void> {
+    const size = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } };
+    const open = (video: MediaTrackConstraints) => navigator.mediaDevices.getUserMedia({ video, audio: false });
+    let stream: MediaStream;
+    try {
+      const { deviceId } = this.options;
+      // The remembered camera may be unplugged, so it is a wish and not a condition.
+      stream = await open(deviceId ? { ...size, deviceId: { ideal: deviceId } } : { ...size, facingMode: 'user' });
+    } catch (error) {
+      throw new CameraError(cameraProblem(error), error);
+    }
+    if (this.stopped) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    this.stream = stream;
+    stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+      if (!this.stopped) this.onProblem?.('missing');
+    });
+    this.video.srcObject = stream;
+    await this.video.play().catch((error: unknown) => {
+      if (!this.stopped) throw new CameraError('busy', error);
+    });
+  }
+
+  private waitForFrame(): void {
+    if (this.stopped) return;
+    if ('requestVideoFrameCallback' in this.video) {
+      this.callback = this.video.requestVideoFrameCallback((now, metadata: FrameMetadata) => {
+        // Chrome knows when the camera took the picture. That makes the measured latency honest.
+        const capture = metadata.captureTime;
+        this.captureT = capture !== undefined && capture <= now && now - capture < 1000 ? capture : now;
+        this.newFrame();
+      });
+      return;
+    }
+    this.callback = requestAnimationFrame((now) => {
+      this.captureT = now;
+      this.newFrame();
+    });
+  }
+
+  private newFrame(): void {
+    this.waitForFrame();
+    if (this.gate.offer()) void this.detect();
+  }
+
+  private async detect(): Promise<void> {
+    try {
+      do {
+        const backend = this.backend;
+        if (this.stopped || !backend) return;
+        const { t, poses, ms } = await backend.detect(this.video, this.captureT);
+        if (this.stopped) return;
+        this.detectMs.add(ms);
+        if (this.options.model === 'auto' && this.model === 'full' && this.tuner.add(ms)) this.wantsLighterModel = true;
+        this.onFrame?.({ t, poses, aspect: this.video.videoWidth / this.video.videoHeight });
+        if (this.wantsLighterModel && (this.options.mayUseLighterModel?.() ?? true)) this.switchToLighterModel();
+      } while (this.gate.done());
+    } catch (error) {
+      this.gate.reset();
+      if (!this.stopped) {
+        console.error('Pose detection failed.', error);
+        this.onProblem?.('other');
+      }
+    }
+  }
+
+  /** Loads the light model next to the running one and swaps when it is ready, so tracking never pauses. */
+  private switchToLighterModel(): void {
+    this.wantsLighterModel = false;
+    createBackend({ ...this.detectorOptions(), model: 'lite' }).then(
+      (lighter) => {
+        if (this.stopped) {
+          lighter.close();
+          return;
+        }
+        const old = this.backend;
+        this.backend = lighter;
+        this.model = 'lite';
+        this.detectMs.clear();
+        // The old one may still be busy with a frame. Give it time to answer.
+        setTimeout(() => old?.close(), 1000);
+      },
+      (error: unknown) => console.warn('The lighter pose model could not be loaded.', error),
+    );
+  }
+}

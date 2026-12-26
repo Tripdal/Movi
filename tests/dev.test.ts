@@ -1,0 +1,155 @@
+import { describe, expect, test } from 'vitest';
+import { evaluate, type Report } from '../src/dev/evaluate';
+import { parseRecording, Recorder, serialise } from '../src/dev/recording';
+import { SimulatedBody } from '../src/dev/simulatedBody';
+import { GUIDED_TEST, guidedLabels } from '../src/dev/guidedTest';
+import { standing, type BodyPose } from '../src/dev/syntheticBody';
+import type { PlayerEvent } from '../src/tracking/playerInput';
+import { PlayerTracker } from '../src/tracking/playerTracker';
+import { FrameGate, ModelTuner, Rolling } from '../src/tracking/timing';
+import { calibrate, jumpLift, makeFrame, pulse, random } from './helpers';
+
+function record(seconds: number, motion: (t: number) => Partial<BodyPose>, labels: [number, string, number?][]) {
+  const recorder = new Recorder(calibrate(), 'test child');
+  const rand = random(5);
+  const start = 50_000;
+  for (let t = 0; t < seconds * 1000; t += 1000 / 30) {
+    recorder.frame(makeFrame({ ...standing(), ...motion(t / 1000) }, start + t, {}, rand));
+  }
+  for (const [t, gesture, until] of labels) {
+    recorder.label(gesture, start + t * 1000, until === undefined ? undefined : start + until * 1000);
+  }
+  return recorder.finish();
+}
+
+const find = (report: Report, gesture: string) => report.gestures.find((g) => g.gesture === gesture)!;
+
+describe('recording', () => {
+  const recording = record(4, (t) => ({ lift: jumpLift(t, 2, 0.16) }), [[1.8, 'jump']]);
+
+  test('time starts at zero and labels keep their place', () => {
+    expect(recording.frames[0]!.t).toBe(0);
+    expect(recording.labels).toEqual([{ gesture: 'jump', t: 1800 }]);
+  });
+
+  test('survives saving and loading, and gives the same events', () => {
+    const loaded = parseRecording(serialise(recording));
+    expect(loaded.frames).toHaveLength(recording.frames.length);
+    expect(evaluate(loaded)).toEqual(evaluate(recording));
+  });
+
+  test('contains no image data, only numbers and labels', () => {
+    expect(Object.keys(JSON.parse(serialise(recording))).sort()).toEqual(
+      ['app', 'aspect', 'frames', 'labels', 'note', 'profile', 'version'].sort(),
+    );
+  });
+
+  test.each(['', '{}', '{"app":"movi","version":1}', '[1,2]'])('refuses a file that is not a recording: %s', (text) =>
+    expect(() => parseRecording(text)).toThrow(),
+  );
+});
+
+describe('evaluation', () => {
+  test('counts found and missed gestures', () => {
+    const jumps = record(9, (t) => ({ lift: jumpLift(t, 2, 0.16) + jumpLift(t, 5, 0.02) }), [
+      [1.6, 'jump'],
+      [4.6, 'jump'],
+    ]);
+    expect(find(evaluate(jumps), 'jump')).toMatchObject({ asked: 2, found: 1 });
+  });
+
+  test('an event without a label in quiet time is a false event', () => {
+    const report = evaluate(record(10, (t) => ({ squat: 0.9 * pulse(t, 4, 6, 0.3) }), [[0, 'free', 10]]));
+    expect(report.falseEvents).toBe(1);
+    expect(report.falsePerMinute).toBeCloseTo(6, 0);
+  });
+
+  test('running is judged over the whole stretch', () => {
+    const running = (t: number) => ({ lift: 0.05 * Math.abs(Math.sin(t * 3 * Math.PI)) });
+    expect(find(evaluate(record(6, running, [[0, 'run', 6]])), 'run')).toMatchObject({ asked: 1, found: 1 });
+    expect(find(evaluate(record(6, () => ({}), [[0, 'run', 6]])), 'run')).toMatchObject({ asked: 1, found: 0 });
+  });
+});
+
+describe('guided test', () => {
+  test('asks for at least five jumps and five ducks and stays under 90 seconds', () => {
+    const labels = guidedLabels(0);
+    expect(labels.filter((l) => l.gesture === 'jump').length).toBeGreaterThanOrEqual(5);
+    expect(labels.filter((l) => l.gesture === 'duckStart').length).toBeGreaterThanOrEqual(5);
+    expect(GUIDED_TEST.reduce((sum, step) => sum + step.seconds, 0)).toBeLessThanOrEqual(90);
+  });
+});
+
+describe('simulated input', () => {
+  /** Presses a key for a while and returns what the tracking system makes of it. */
+  function press(key: string, holdSeconds: number): PlayerEvent[] {
+    const body = new SimulatedBody();
+    const tracker = new PlayerTracker();
+    tracker.setProfile(body.profile());
+    const events: PlayerEvent[] = [];
+    tracker.onEvent((e) => events.push(e));
+    for (let i = 0; i < 120; i++) {
+      const t = i / 30;
+      if (i === 30) body.keyDown(key);
+      if (i === 30 + Math.ceil(holdSeconds * 30)) body.keyUp(key);
+      tracker.process(body.frame(t * 1000, 1 / 30));
+    }
+    return events;
+  }
+  test.each([
+    ['Space', 0.1, ['jump']],
+    ['ArrowDown', 1, ['duckStart', 'duckEnd']],
+    ['KeyU', 1, ['handsUp']],
+    ['KeyF', 0.4, ['push']],
+  ])('%s', (key, hold, expected) => {
+    expect(
+      press(key, hold)
+        .map((e) => e.type)
+        .filter((type) => type !== 'swing'),
+    ).toEqual(expected);
+  });
+  test('arrow left steps to the left', () => expect(press('ArrowLeft', 2)[0]?.type).toBe('dodgeLeft'));
+  test('arrow right steps to the right', () => expect(press('ArrowRight', 2)[0]?.type).toBe('dodgeRight'));
+  test('Q and E lean', () => {
+    expect(press('KeyQ', 1).map((e) => e.type)).toEqual(['dodgeLeft']);
+    expect(press('KeyE', 1).map((e) => e.type)).toEqual(['dodgeRight']);
+  });
+  test('X swings the right hand', () => expect(press('KeyX', 0.1)[0]).toMatchObject({ type: 'swing', hand: 'right' }));
+  test('R runs', () => {
+    const body = new SimulatedBody();
+    const tracker = new PlayerTracker();
+    tracker.setProfile(body.profile());
+    body.keyDown('KeyR');
+    for (let i = 0; i < 90; i++) tracker.process(body.frame((i * 1000) / 30, 1 / 30));
+    expect(tracker.state.runIntensity).toBeGreaterThan(0.4);
+  });
+});
+
+describe('timing', () => {
+  test('frame gate: never two frames at once, and only the newest waits', () => {
+    const gate = new FrameGate();
+    expect(gate.offer()).toBe(true);
+    expect(gate.offer()).toBe(false);
+    expect(gate.offer()).toBe(false);
+    expect(gate.done()).toBe(true);
+    expect(gate.done()).toBe(false);
+    expect(gate.dropped).toBe(1);
+    expect(gate.offer()).toBe(true);
+  });
+
+  test('rolling statistics', () => {
+    const r = new Rolling(5);
+    [100, 1, 2, 3, 4, 5].forEach((x) => r.add(x));
+    expect(r.percentile(50)).toBe(3);
+    expect(r.percentile(95)).toBe(5);
+  });
+
+  test('model tuner asks for the light model only after steady slowness', () => {
+    const slow = new ModelTuner();
+    const results = Array.from({ length: 80 }, () => slow.add(45));
+    expect(results.filter(Boolean)).toHaveLength(1);
+    const fast = new ModelTuner();
+    // The first frames are always slow, because shaders are compiled.
+    expect(Array.from({ length: 80 }, (_, i) => fast.add(i < 8 ? 900 : 14)).some(Boolean)).toBe(false);
+  });
+});

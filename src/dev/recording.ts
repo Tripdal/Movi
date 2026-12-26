@@ -1,0 +1,102 @@
+import type { BodyProfile } from '../tracking/calibration';
+import { LANDMARK_COUNT, type PoseFrame } from '../tracking/types';
+
+/** What the player was asked to do. `t` in ms from the start; `until` for things that last, such as running. */
+export interface Label {
+  gesture: string;
+  t: number;
+  until?: number;
+}
+
+/** Body landmarks only. There is no picture, no video and no name in here. */
+export interface Recording {
+  app: 'movi';
+  version: 1;
+  /** Free text from the tester, for example "age 7, legs hidden". */
+  note: string;
+  aspect: number;
+  profile: BodyProfile;
+  frames: PoseFrame[];
+  labels: Label[];
+}
+
+const round = (x: number, digits: number) => Math.round(x * 10 ** digits) / 10 ** digits;
+
+export class Recorder {
+  private frames: PoseFrame[] = [];
+  private labels: Label[] = [];
+  private start: number | null = null;
+
+  constructor(
+    private readonly profile: BodyProfile,
+    private readonly note: string,
+  ) {}
+
+  frame(frame: PoseFrame): void {
+    this.start ??= frame.t;
+    this.frames.push({ ...frame, t: round(frame.t - this.start, 1) });
+  }
+
+  /** Times are on the same clock as the frames. */
+  label(gesture: string, t: number, until?: number): void {
+    const start = this.start ?? t;
+    const label: Label = { gesture, t: Math.round(t - start) };
+    if (until !== undefined) label.until = Math.round(until - start);
+    this.labels.push(label);
+  }
+
+  finish(): Recording {
+    return {
+      app: 'movi',
+      version: 1,
+      note: this.note,
+      aspect: this.profile.aspect,
+      profile: this.profile,
+      frames: this.frames.map((f) => ({
+        ...f,
+        poses: f.poses.map((pose) =>
+          pose.map((p) => ({ x: round(p.x, 4), y: round(p.y, 4), z: round(p.z, 4), visibility: round(p.visibility, 2) })),
+        ),
+      })),
+      labels: this.labels,
+    };
+  }
+}
+
+/** Landmarks are written as flat number lists, which keeps a minute of recording at around 1 MB. */
+export function serialise(recording: Recording): string {
+  return JSON.stringify({
+    ...recording,
+    frames: recording.frames.map((f) => ({
+      t: f.t,
+      poses: f.poses.map((pose) => pose.flatMap((p) => [p.x, p.y, p.z, p.visibility])),
+    })),
+  });
+}
+
+export function parseRecording(text: string): Recording {
+  const data = JSON.parse(text) as Omit<Recording, 'frames'> & { frames: { t: number; poses: number[][] }[] };
+  const valid =
+    data?.app === 'movi' &&
+    data.version === 1 &&
+    typeof data.profile?.torso === 'number' &&
+    Array.isArray(data.frames) &&
+    Array.isArray(data.labels) &&
+    data.frames.every((f) => f.poses.every((p) => p.length === LANDMARK_COUNT * 4));
+  if (!valid) throw new Error('This file is not a Movi recording.');
+  return {
+    ...data,
+    frames: data.frames.map((f) => ({
+      t: f.t,
+      aspect: data.aspect,
+      poses: f.poses.map((flat) =>
+        Array.from({ length: LANDMARK_COUNT }, (_, i) => ({
+          x: flat[i * 4]!,
+          y: flat[i * 4 + 1]!,
+          z: flat[i * 4 + 2]!,
+          visibility: flat[i * 4 + 3]!,
+        })),
+      ),
+    })),
+  };
+}

@@ -1,0 +1,127 @@
+import { instantProfile, type BodyProfile } from '../tracking/calibration';
+import type { PoseFrame } from '../tracking/types';
+import { ARMS, bodyLandmarks, standing, torsoOf, WEBCAM, type BodyPose, type Vec3 } from './syntheticBody';
+
+const HEIGHT = 1.25;
+const T = torsoOf(HEIGHT);
+const GRAVITY = 9.81;
+
+/** Shown in the debug overlay. */
+export const SIMULATED_KEYS: [string, string][] = [
+  ['← →', 'step'],
+  ['Q E', 'lean'],
+  ['Space', 'jump'],
+  ['↓', 'duck'],
+  ['R', 'run (Shift: fast)'],
+  ['U', 'hands up'],
+  ['F', 'push'],
+  ['X / C', 'swing right / left'],
+  ['Mouse', 'right hand'],
+  ['L', 'leave the picture'],
+];
+
+/** A body moved by keyboard and mouse. It produces landmarks like a camera would, so the real tracking code runs. */
+export class SimulatedBody {
+  private keys = new Set<string>();
+  private pose: BodyPose = standing(HEIGHT);
+  private liftSpeed = 0;
+  private runPhase = 0;
+  private pushTime = 0;
+  private slash = { left: Infinity, right: Infinity };
+  /** Where the mouse wants the right hand, in torso lengths from the middle of the shoulders. */
+  private pointer: { x: number; y: number } | null = null;
+
+  keyDown(code: string): void {
+    if (this.keys.has(code)) return;
+    this.keys.add(code);
+    if (code === 'Space' && this.pose.lift === 0) this.liftSpeed = Math.sqrt(2 * GRAVITY * 0.5 * T);
+    if (code === 'KeyX') this.slash.right = 0;
+    if (code === 'KeyC') this.slash.left = 0;
+    if (code === 'KeyF') this.pushTime = 0;
+  }
+
+  keyUp(code: string): void {
+    this.keys.delete(code);
+  }
+
+  releaseAll(): void {
+    this.keys.clear();
+    this.pointer = null;
+  }
+
+  point(target: { x: number; y: number } | null): void {
+    this.pointer = target;
+  }
+
+  profile(): BodyProfile {
+    return instantProfile({ t: 0, aspect: WEBCAM.aspect, poses: [bodyLandmarks(standing(HEIGHT))] });
+  }
+
+  /** Moves on by `dt` seconds and returns the picture at time `t` in ms. */
+  frame(t: number, dt: number): PoseFrame {
+    this.step(dt);
+    const poses = this.keys.has('KeyL') ? [] : [bodyLandmarks(this.pose)];
+    return { t, aspect: WEBCAM.aspect, poses };
+  }
+
+  private step(dt: number): void {
+    const p = this.pose;
+    const down = (code: string) => (this.keys.has(code) ? 1 : 0);
+    const ease = (from: number, to: number, tau: number) => from + (to - from) * (1 - Math.exp(-dt / tau));
+
+    p.x = ease(p.x, (down('ArrowRight') - down('ArrowLeft')) * 1.15 * T, 0.09);
+    p.lean = ease(p.lean, (down('KeyE') - down('KeyQ')) * 0.55, 0.08);
+    p.squat = ease(p.squat, down('ArrowDown') * 0.9, 0.09);
+
+    if (this.liftSpeed !== 0 || p.lift > 0) {
+      p.lift += this.liftSpeed * dt - (GRAVITY * dt * dt) / 2;
+      this.liftSpeed -= GRAVITY * dt;
+      if (p.lift <= 0) {
+        p.lift = 0;
+        this.liftSpeed = 0;
+      }
+    } else if (down('KeyR')) {
+      const steps = down('ShiftLeft') || down('ShiftRight') ? 4 : 2.8;
+      this.runPhase += dt * steps * Math.PI;
+      const s = Math.sin(this.runPhase);
+      p.leftKneeUp = Math.max(0, s) * 0.8;
+      p.rightKneeUp = Math.max(0, -s) * 0.8;
+    } else {
+      p.leftKneeUp = ease(p.leftKneeUp, 0, 0.08);
+      p.rightKneeUp = ease(p.rightKneeUp, 0, 0.08);
+    }
+
+    this.pushTime += dt;
+    this.slash.left += dt;
+    this.slash.right += dt;
+    p.leftWrist = this.moveArm(p.leftWrist, -1, dt);
+    p.rightWrist = this.moveArm(p.rightWrist, 1, dt);
+  }
+
+  private moveArm(from: Vec3, side: -1 | 1, dt: number): Vec3 {
+    let target = ARMS.down(side);
+    let tau = 0.09;
+    const slash = side === 1 ? this.slash.right : this.slash.left;
+    if (this.keys.has('KeyU')) {
+      target = ARMS.up(side);
+    } else if (this.keys.has('KeyF')) {
+      target = this.pushTime < 0.2 ? ARMS.chest(side) : ARMS.forward(side);
+      tau = 0.06;
+    } else if (slash < 0.5) {
+      target = slash < 0.22 ? { x: side * -0.7, y: 0.25, z: 0.6 } : { x: side * 0.9, y: 0, z: 0.4 };
+      tau = 0.05;
+    } else if (side === 1 && this.pointer) {
+      target = { x: this.pointer.x - 0.36, y: this.pointer.y, z: 0.4 };
+      tau = 0.03;
+    } else if (this.keys.has('KeyR')) {
+      const s = Math.sin(this.runPhase) * side;
+      target = { x: side * 0.1, y: -0.5 + 0.2 * s, z: 0.35 + 0.25 * s };
+    }
+    const k = 1 - Math.exp(-dt / tau);
+    return {
+      x: from.x + (target.x - from.x) * k,
+      y: from.y + (target.y - from.y) * k,
+      z: from.z + (target.z - from.z) * k,
+    };
+  }
+}

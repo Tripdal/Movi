@@ -123,3 +123,19 @@ function standingHeight(points: BodyPoint[], m: BodyMeasures): number {
   const feetSeen = la.confidence > SEEN && ra.confidence > SEEN;
   return feetSeen ? ((la.y + ra.y) / 2 - points[LM.nose]!.y) * 1.13 : m.torso / 0.3;
 }
+
+/** A profile from a single frame, for input that is known to stand perfectly still, such as the simulated body. */
+export function instantProfile(frame: PoseFrame): BodyProfile {
+  const points = toImageSpace(frame.poses[0]!, frame.aspect);
+  const m = measure(points);
+  return {
+    torso: m.torso,
+    shoulderWidth: m.shoulderWidth,
+    height: standingHeight(points, m),
+    shoulderX: m.shoulder.x,
+    shoulderY: m.shoulder.y,
+    hipX: m.hip.x,
+    hipY: m.hip.y,
+    aspect: frame.aspect,
+  };
+}
