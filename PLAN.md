@@ -44,8 +44,9 @@ This file holds the architecture, the assumptions and the risks. `CLAUDE.md` hol
   metrics to Google, with no documented way to switch it off. That breaks our "no analytics, no third-party requests"
   rule. 0.10.35 is the newest version without it. A content security policy, a guard in the worker and an
   automated test also check that nothing leaves our own site.
-- **Up to 3 people are detected**, so the lock can tell the player from a sibling. This makes MediaPipe search for more
-  people on every frame, which costs time. If that hurts on a real laptop, 2 is the next step.
+- **Two ways of looking.** Finding up to 3 people, so the lock can tell the player from a sibling, takes MediaPipe 2 to 3
+  times as long as following one (measured here without a graphics chip: 224 against 86 ms). So everybody is searched for
+  only during calibration, when the player is missing, and while others are in the picture. A player alone is just followed.
 - **Pose model:** start with "full", drop to "lite" automatically when detection is too slow.
 - **TypeScript 6.0**, because the linter does not support 7 yet.
 

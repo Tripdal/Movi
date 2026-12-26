@@ -58,6 +58,23 @@ export class Rolling {
   }
 }
 
+/** The player has to be alone this long before we stop looking for others. */
+const ALONE_S = 1;
+
+/**
+ * Looking for everybody in every frame takes two to three times as long as following one person. So we only do it while
+ * it is needed: before calibration, when the player is missing, and while others are in the picture.
+ */
+export class SearchPolicy {
+  private alone = 0;
+
+  /** Returns true when the next frame should be searched for everybody. `dt` in seconds. */
+  next(people: number, player: 'none' | 'tracked' | 'missing', dt: number): boolean {
+    this.alone = player === 'tracked' && people === 1 ? this.alone + dt : 0;
+    return this.alone < ALONE_S;
+  }
+}
+
 /** Detection must fit into one frame of a 30 fps camera, with a little room to spare. */
 const TOO_SLOW_MS = 28;
 

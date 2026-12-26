@@ -29,6 +29,12 @@ export class PlayerLock {
     this.last = { ...spot };
   }
 
+  /** Nothing has been seen for a while. The player has to be found again. */
+  lose(): void {
+    this.lost = true;
+    this.returning = 0;
+  }
+
   /** `home` is the play spot, where a player who left is expected back. */
   next(poses: RawLandmark[][], aspect: number, dt: number, home: PlayerSpot): LockResult {
     const people = poses.map((pose) => {
@@ -58,8 +64,7 @@ export class PlayerLock {
       return { status: 'tracked', points: match.points };
     }
     if (this.missing > LOST_AFTER_S) {
-      this.lost = true;
-      this.returning = 0;
+      this.lose();
       return { status: 'lost', points: null };
     }
     return { status: 'holding', points: null };

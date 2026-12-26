@@ -6,7 +6,7 @@ import { GUIDED_TEST, guidedLabels } from '../src/dev/guidedTest';
 import { standing, type BodyPose } from '../src/dev/syntheticBody';
 import type { PlayerEvent } from '../src/tracking/playerInput';
 import { PlayerTracker } from '../src/tracking/playerTracker';
-import { FrameGate, ModelTuner, Rolling } from '../src/tracking/timing';
+import { FrameGate, ModelTuner, Rolling, SearchPolicy } from '../src/tracking/timing';
 import { calibrate, jumpLift, makeFrame, pulse, random } from './helpers';
 
 function record(seconds: number, motion: (t: number) => Partial<BodyPose>, labels: [number, string, number?][]) {
@@ -122,6 +122,30 @@ describe('simulated input', () => {
     body.keyDown('KeyR');
     for (let i = 0; i < 90; i++) tracker.process(body.frame((i * 1000) / 30, 1 / 30));
     expect(tracker.state.runIntensity).toBeGreaterThan(0.4);
+  });
+});
+
+describe('looking for everybody or following one', () => {
+  const run = (policy: SearchPolicy, frames: number, people: number, status: 'none' | 'tracked' | 'missing') => {
+    let everybody = true;
+    for (let i = 0; i < frames; i++) everybody = policy.next(people, status, 1 / 30);
+    return everybody;
+  };
+  test('looks for everybody while nobody is calibrated', () => {
+    expect(run(new SearchPolicy(), 200, 1, 'none')).toBe(true);
+  });
+  test('follows one when the player has been alone for a while', () => {
+    const policy = new SearchPolicy();
+    expect(run(policy, 15, 1, 'tracked')).toBe(true);
+    expect(run(policy, 30, 1, 'tracked')).toBe(false);
+  });
+  test('looks for everybody again in the very next frame when the player is missing', () => {
+    const policy = new SearchPolicy();
+    run(policy, 60, 1, 'tracked');
+    expect(run(policy, 1, 1, 'missing')).toBe(true);
+  });
+  test('keeps looking for everybody while a sibling is in the picture', () => {
+    expect(run(new SearchPolicy(), 200, 2, 'tracked')).toBe(true);
   });
 });
 

@@ -142,6 +142,8 @@ export class App {
     try {
       await session.start();
     } catch (error) {
+      // The screen explains it to the family, the console tells the developer.
+      console.warn('The camera could not be started.', error, error instanceof CameraError ? error.cause : '');
       if (visit === this.visit) this.problem(error instanceof CameraError ? error.problem : 'other', game);
       return;
     }
@@ -197,6 +199,8 @@ export class App {
       await runner.load();
     } catch (error) {
       console.error('The game could not be started.', error);
+      // The screen explains it to the family, the console tells the developer.
+      console.warn('The camera could not be started.', error, error instanceof CameraError ? error.cause : '');
       if (visit === this.visit) this.problem('other', game);
       return;
     }

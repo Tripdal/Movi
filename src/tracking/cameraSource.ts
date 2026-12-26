@@ -58,6 +58,10 @@ export class CameraPoseSource implements PoseSource {
   readonly detectMs = new Rolling(60);
   readonly gate = new FrameGate();
   onFrame: ((frame: PoseFrame) => void) | null = null;
+  /** Search the whole picture for everybody, or just follow the person from the last frame. Set by the session. */
+  everybody = true;
+  /** Judge the speed of the device only while playing. Calibration always searches for everybody, which is slower. */
+  measuring = false;
   /** The camera was unplugged or taken away while running. */
   onProblem: ((problem: CameraProblem) => void) | null = null;
 
@@ -74,6 +78,10 @@ export class CameraPoseSource implements PoseSource {
     this.model = options.model === 'auto' ? 'full' : options.model;
     this.video.muted = true;
     this.video.playsInline = true;
+    // Browsers pause a video when it leaves the page, which happens when the setup screen closes.
+    this.video.addEventListener('pause', () => {
+      if (!this.stopped && this.stream) void this.video.play().catch(() => undefined);
+    });
   }
 
   get info(): CameraInfo | null {
@@ -180,20 +188,23 @@ export class CameraPoseSource implements PoseSource {
   }
 
   private async detect(): Promise<void> {
+    let backend: DetectorBackend | null = null;
     try {
       do {
-        const backend = this.backend;
+        backend = this.backend;
         if (this.stopped || !backend) return;
-        const { t, poses, ms } = await backend.detect(this.video, this.captureT);
+        const { t, poses, ms } = await backend.detect(this.video, this.captureT, this.everybody);
         if (this.stopped) return;
         this.detectMs.add(ms);
-        if (this.options.model === 'auto' && this.model === 'full' && this.tuner.add(ms)) this.wantsLighterModel = true;
+        const tuning = this.measuring && this.options.model === 'auto' && this.model === 'full';
+        if (tuning && this.tuner.add(ms)) this.wantsLighterModel = true;
         this.onFrame?.({ t, poses, aspect: this.video.videoWidth / this.video.videoHeight });
         if (this.wantsLighterModel && (this.options.mayUseLighterModel?.() ?? true)) this.switchToLighterModel();
       } while (this.gate.done());
     } catch (error) {
       this.gate.reset();
-      if (!this.stopped) {
+      // A detector that was just replaced may fail on its last frame. That is expected and the next frame goes on.
+      if (!this.stopped && backend === this.backend) {
         console.error('Pose detection failed.', error);
         this.onProblem?.('other');
       }
@@ -203,7 +214,13 @@ export class CameraPoseSource implements PoseSource {
   /** Loads the light model next to the running one and swaps when it is ready, so tracking never pauses. */
   private switchToLighterModel(): void {
     this.wantsLighterModel = false;
-    createBackend({ ...this.detectorOptions(), model: 'lite' }).then(
+    const prepare = async () => {
+      const lighter = await createBackend({ ...this.detectorOptions(), model: 'lite' });
+      // The first frame takes much longer than all others, so it happens before the swap.
+      if (!this.stopped) await lighter.detect(this.video, this.captureT, this.everybody);
+      return lighter;
+    };
+    prepare().then(
       (lighter) => {
         if (this.stopped) {
           lighter.close();

@@ -253,7 +253,7 @@ export function createDebugOverlay(host: DebugHost): { element: HTMLElement; tog
       if (info) {
         lines.push(
           `camera    ${info.width}×${info.height} at ${info.fps} fps`,
-          `model     ${info.model}, ${info.delegate}, ${info.place}`,
+          `model     ${info.model}, ${info.delegate}, ${info.place}, ${(source as CameraPoseSource).everybody ? 'everybody' : 'player only'}`,
         );
       }
       const { state } = session.tracker;

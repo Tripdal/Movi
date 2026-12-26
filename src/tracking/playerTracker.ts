@@ -34,6 +34,8 @@ export class PlayerTracker implements PlayerInput {
   private body = new BodyGestures();
   private arms = new ArmGestures();
   private lastT: number | null = null;
+  /** What the last frame showed: nobody calibrated yet, the player, or not the player. */
+  sight: 'none' | 'tracked' | 'missing' = 'none';
   /** Smoothed landmarks of the player in mirrored image space. For the debug overlay only. */
   debugPoints: BodyPoint[] | null = null;
 
@@ -56,6 +58,8 @@ export class PlayerTracker implements PlayerInput {
 
   clearProfile(): void {
     this.profile = null;
+    this.lock = null;
+    this.sight = 'none';
     this.debugPoints = null;
     Object.assign(this.state, neutralState());
   }
@@ -70,32 +74,42 @@ export class PlayerTracker implements PlayerInput {
     if (dt < 0) return;
     this.lastT = frame.t;
     const t = frame.t / 1000;
-    const emit = (event: PlayerEvent) => this.listeners.forEach((listener) => listener(event));
-
-    const found = this.lock.next(frame.poses, frame.aspect, dt, this.homeSpot(this.neutral));
+    const found = this.lock.next(frame.poses, frame.aspect, Math.min(dt, 0.5), this.homeSpot(this.neutral));
+    this.sight = found.status === 'tracked' ? 'tracked' : 'missing';
     if (found.status !== 'tracked') {
       this.debugPoints = null;
-      if (found.status === 'lost' && this.state.tracked) {
-        this.body.release(t, emit);
-        this.smoother.reset();
-        Object.assign(this.state, neutralState());
-        emit({ type: 'playerLost', t: frame.t });
-      }
+      if (found.status === 'lost') this.reportLost(frame.t);
       return;
     }
     if (!this.state.tracked) {
       this.state.tracked = true;
-      emit({ type: 'playerFound', t: frame.t });
+      this.emit({ type: 'playerFound', t: frame.t });
     }
 
     const points = this.smoother.next(found.points, dt, this.neutral.torso);
     this.debugPoints = points;
     const m = measure(points);
-    this.body.update(points, m, this.neutral, this.state, t, dt, emit);
-    this.arms.update(points, m.shoulder, this.neutral.torso, this.state.hands, t, dt, emit);
+    this.body.update(points, m, this.neutral, this.state, t, dt, this.emit);
+    this.arms.update(points, m.shoulder, this.neutral.torso, this.state.hands, t, dt, this.emit);
     this.state.handsUp = this.arms.handsUp;
     this.updateJoints(points, this.neutral);
     this.neutral.update(m, this.body.verticalSpeed, this.body.isAirborne, dt);
+  }
+
+  /** The camera has stopped delivering pictures. Better to say so than to leave the hero frozen. */
+  interrupt(t: number): void {
+    this.lock?.lose();
+    this.reportLost(t);
+  }
+
+  private emit = (event: PlayerEvent): void => this.listeners.forEach((listener) => listener(event));
+
+  private reportLost(t: number): void {
+    if (!this.state.tracked) return;
+    this.body.release(t / 1000, this.emit);
+    this.smoother.reset();
+    Object.assign(this.state, neutralState());
+    this.emit({ type: 'playerLost', t });
   }
 
   private homeSpot(neutral: NeutralPose) {

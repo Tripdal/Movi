@@ -1,0 +1,66 @@
+# Movi
+
+Browser platform of motion games for kids aged about 4 to 13. A webcam on the TV sees the child, the game reacts to
+what their body really does. The promise is **"it actually sees you"**. When a feature and that feeling compete, the
+feeling wins. The second promise is that it looks stunning.
+
+`PLAN.md` has the architecture, assumptions and risks. `BACKLOG.md` has ideas that must **not** be built yet.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Local server. The camera works on `localhost` without https |
+| `npm run check` | Type check, linter, unit tests and build. Run before every commit |
+| `npm run test:e2e` | Browser tests against the build (run `npm run build` first) |
+| `MOVI_URL=https://… npm run test:e2e` | The same tests against the deployed page |
+| `npm run eval -- recordings/*.json` | Detection numbers for real recordings with the current gesture code |
+
+Address options: `?sim` keyboard play, `?sim&setup` with calibration, `?debug` debug overlay, `?model=lite` or `full`,
+`?people=1` to `3`. The key **D** opens the debug overlay at any time. It lists the keys of the simulated body, records,
+runs the guided test and replays files.
+
+## Architecture rules (the linter checks the imports)
+
+- `src/tracking` stands alone. `src/engine` may import tracking. Games may import `engine` and only `tracking/api`, never
+  each other, the shell or dev tools. `poseDetector.ts` is the only file that touches MediaPipe.
+- A game is a folder in `src/games` with a `manifest.ts`. The shell finds it by itself and never changes for a new game.
+- All sources (camera, recording, simulated body) feed the same `PlayerTracker`. Never add a shortcut that bypasses it.
+- Every tracking threshold is relative to the player's torso length `T` or in seconds. Never pixels, never frame counts.
+- Rendering never waits for tracking. One frame at a time goes to the worker, the newest one, never a queue.
+- Graphics quality goes down before tracking does.
+
+## Product rules
+
+- Never upload, store or log camera images. No analytics, no accounts, no third-party requests, no CDN.
+- **Do not update MediaPipe past 0.10.35 without checking.** From 1.0.0 the web bundle posts usage metrics to Google
+  (`odml.pa.googleapis.com`). Check with `grep googleapis node_modules/@mediapipe/tasks-vision/vision_bundle.mjs`.
+- Spoken hints use only voices with `localService`, because others send the text to a server.
+- The camera sign is always visible while the camera runs. Leaving a game stops the camera.
+- No full-screen flashing, never more than 3 flashes per second, and respect the "calmer effects" setting.
+- Mistakes are funny or cost a little. Never game over, never shame the player.
+- Pictures and sounds before text. Everything must be readable from 3 metres. Sizes use the CSS unit `--u`.
+- All product text is in `src/i18n` or the game's own `i18n` folder, in English and Czech. The debug overlay is a tool for the
+  developer and stays English.
+- Original names, characters, sounds and visuals only. Nothing that resembles an existing franchise.
+- Every asset is listed in `ASSETS.md` with a licence that allows commercial use.
+- Primitive shapes are placeholders. No finished scene may contain them.
+
+## Working rules
+
+- Work in milestones and stop after each one with a test checklist of at most 6 points. The user tests with three kids aged
+  4, 7 and 10.
+- Never say tracking "works" or "feels good" because tests pass. Say what was tested on synthetic or recorded data and what
+  still needs a real person. Report real numbers, also bad ones.
+- Test first for logic. A bug gets a failing test before the fix.
+- Look at screenshots yourself before calling anything finished.
+- `recordings/` holds body points of real children. It is ignored by git because this repository is public. Keep it so.
+- Commit after each working step.
+
+## Where the numbers live
+
+Gesture thresholds: `JUMP`, `DUCK`, `DODGE` in `bodyGestures.ts`, `SWING`, `PUSH`, `HANDS_UP` in `armGestures.ts`,
+run detection in `runDetector.ts`, smoothing in `poseSmoother.ts`, drift in `neutralPose.ts`.
+
+Known limits: clear jumps need about 10 tracked frames per second, small ones about 15. `push` relies on depth from a
+single camera, which is the least certain value of all.

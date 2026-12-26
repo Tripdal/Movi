@@ -7,7 +7,7 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "assets": "node scripts/copy-wasm.mjs",
+    "assets": "node scripts/copy-assets.mjs",
     "dev": "npm run assets && vite",
     "build": "npm run assets && vite build",
     "preview": "vite preview",

@@ -19,9 +19,12 @@ const HINT_ICONS: Record<CalibrationHint, string> = {
   ready: ICONS.check,
 };
 
-/** Head, shoulders, arms and hips. The legs run out of the picture, as they do in most living rooms. */
+/**
+ * A child at a good distance: the torso takes about a quarter of the picture height and there is room above the head.
+ * The feet run out of the picture, as they do in most living rooms.
+ */
 const OUTLINE =
-  'M200 40c42 0 68 32 68 74 0 30-13 55-32 68v22c50 10 92 24 104 66l34 190c4 24-34 34-42 10l-40-140v350H108V330L68 470c-8 24-46 14-42-10l34-190c12-42 54-56 104-66v-22c-19-13-32-38-32-68 0-42 26-74 68-74z';
+  'M200 40c42 0 68 32 68 74 0 30-13 55-32 68v22c50 10 92 24 104 66l34 190c4 24-34 34-42 10l-40-140V860H212V560H188V860H108V330L68 470c-8 24-46 14-42-10l34-190c12-42 54-56 104-66v-22c-19-13-32-38-32-68 0-42 26-74 68-74z';
 
 const LIGHT_SIZE = [32, 18] as const;
 
@@ -72,7 +75,7 @@ export function setupScreen({ session, audio, onReady, onCamera, onHome }: Setup
   const lightHint = el('p', { class: 'light-hint', attrs: { hidden: '' } });
   const outline = el('div', {
     class: 'outline',
-    html: `<svg viewBox="0 0 400 680" preserveAspectRatio="xMidYMax meet"><defs><clipPath id="fill"><rect x="0" y="680" width="400" height="680"/></clipPath></defs><path class="shape" d="${OUTLINE}"/><path class="full" d="${OUTLINE}" clip-path="url(#fill)"/></svg>`,
+    html: `<svg viewBox="0 -203 400 1019" preserveAspectRatio="xMidYMid meet"><defs><clipPath id="fill"><rect x="0" y="830" width="400" height="830"/></clipPath></defs><path class="shape" d="${OUTLINE}"/><path class="full" d="${OUTLINE}" clip-path="url(#fill)"/></svg>`,
   });
   const fill = outline.querySelector('#fill rect')!;
   const cameras = el('div', { class: 'cameras' });
@@ -111,7 +114,7 @@ export function setupScreen({ session, audio, onReady, onCamera, onHome }: Setup
     if (!screen.isConnected && frame.t - lastLight > 5000) return;
     const { hint, progress, profile } = calibrator.update(frame);
     show(hint);
-    fill.setAttribute('y', String(680 * (1 - progress)));
+    fill.setAttribute('y', String(830 - 800 * progress));
     if (judge && frame.t - lastLight > 700) {
       lastLight = frame.t;
       const quality = judge(frame);

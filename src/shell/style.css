@@ -132,7 +132,7 @@ dd { margin-bottom: 0.6em; }
 /* Stepping into the outline */
 .setup { background: radial-gradient(circle at 50% 45%, #3c7f8d, var(--ink) 80%); }
 .setup video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-.outline { position: absolute; inset: 15% 0 0; }
+.outline { position: absolute; inset: 0; }
 .outline svg { width: 100%; height: 100%; overflow: visible; }
 .outline .shape { fill: rgb(22 50 74 / 0.18); stroke: var(--paper); stroke-width: 7; stroke-dasharray: 26 17; stroke-linecap: round; animation: march 1.4s linear infinite; }
 .outline .full { fill: rgb(44 143 107 / 0.62); stroke: #8ff0c4; stroke-width: 9; }

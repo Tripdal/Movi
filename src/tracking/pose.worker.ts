@@ -3,7 +3,7 @@ import type { RawLandmark } from './types';
 
 export type WorkerRequest =
   | { type: 'init'; options: DetectorOptions }
-  | { type: 'frame'; image: ImageBitmap; t: number };
+  | { type: 'frame'; image: ImageBitmap; t: number; everybody: boolean };
 
 export type WorkerReply =
   | { type: 'ready'; delegate: 'GPU' | 'CPU' }
@@ -17,6 +17,17 @@ self.fetch = (input, init) => {
   if (url.origin !== self.location.origin) return Promise.reject(new Error(`Blocked request to ${url.origin}`));
   return realFetch(input, init);
 };
+
+// MediaPipe's loader script leaves its factory here, uses it once and clears it. A worker runs that script only once, so
+// without this a second detector could not start: neither the one for several people nor the CPU version after a GPU
+// failure.
+let factory: unknown;
+Object.defineProperty(self, 'ModuleFactory', {
+  get: () => factory,
+  set: (value: unknown) => {
+    factory = value ?? factory;
+  },
+});
 
 const reply = (message: WorkerReply) => self.postMessage(message);
 let detector: PoseDetector | null = null;
@@ -36,7 +47,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       return;
     }
     const start = performance.now();
-    const poses = detector.detect(message.image, message.t);
+    const poses = detector.detect(message.image, message.t, message.everybody);
     message.image.close();
     reply({ type: 'result', t: message.t, poses, ms: performance.now() - start });
   } catch (error) {

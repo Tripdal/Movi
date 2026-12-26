@@ -194,6 +194,7 @@ export class GameRunner {
       } else if (after !== before) this.showNumber(after);
     }
     if (this.phase === 'playing') {
+      this.options.session.checkAlive();
       this.game?.update(dt);
       const { source, fps } = this.options.session;
       const changed = this.quality.frame(frameMs, source.kind === 'camera' && fps > 0 ? fps : null);

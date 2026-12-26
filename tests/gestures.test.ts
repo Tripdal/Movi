@@ -250,6 +250,16 @@ describe('several people', () => {
     expect(events[1]!.t).toBeLessThan(7200);
   });
 
+  test('when the camera delivers nothing at all, the player counts as lost and is found again later', () => {
+    const { tracker, events } = play(2, (t) => ({ squat: 0.9 * smooth(1, 1.3, t) }));
+    tracker.interrupt(4000);
+    expect(events.map((e) => e.type)).toEqual(['duckStart', 'duckEnd', 'playerLost']);
+    expect(tracker.state.tracked).toBe(false);
+    const landmarks = bodyLandmarks(standing());
+    for (let t = 5000; t < 6000; t += 33) tracker.process({ t, aspect: 16 / 9, poses: [landmarks] });
+    expect(events.at(-1)!.type).toBe('playerFound');
+  });
+
   test('a dropout of a quarter of a second goes unnoticed', () => {
     const { names, tracker } = play(4, () => ({}), { hidePlayer: (t) => t > 2 && t < 2.25 });
     expect(names).toEqual([]);

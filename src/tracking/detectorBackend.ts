@@ -13,7 +13,7 @@ export interface DetectionResult {
 export interface DetectorBackend {
   readonly place: 'worker' | 'main thread';
   readonly delegate: 'GPU' | 'CPU';
-  detect(video: HTMLVideoElement, t: number): Promise<DetectionResult>;
+  detect(video: HTMLVideoElement, t: number, everybody: boolean): Promise<DetectionResult>;
   close(): void;
 }
 
@@ -40,14 +40,18 @@ async function workerBackend(options: DetectorOptions): Promise<DetectorBackend>
     return {
       place: 'worker',
       delegate: ready.delegate,
-      async detect(video, t) {
+      async detect(video, t, everybody) {
         const resizeWidth = Math.min(FRAME_WIDTH, video.videoWidth);
         const image = await createImageBitmap(video, { resizeWidth, resizeQuality: 'low' });
-        const reply = await ask({ type: 'frame', image, t }, [image]);
+        const reply = await ask({ type: 'frame', image, t, everybody }, [image]);
         if (reply.type !== 'result') throw new Error('Unexpected reply from the pose worker');
         return reply;
       },
-      close: () => worker.terminate(),
+      close() {
+        worker.terminate();
+        // Whoever still waits for a frame must not wait forever.
+        settle?.reject(new Error('The pose worker was closed'));
+      },
     };
   } catch (error) {
     worker.terminate();
@@ -61,9 +65,9 @@ async function mainThreadBackend(options: DetectorOptions): Promise<DetectorBack
   return {
     place: 'main thread',
     delegate: detector.delegate,
-    detect(video, t) {
+    detect(video, t, everybody) {
       const start = performance.now();
-      const poses = detector.detect(video, t);
+      const poses = detector.detect(video, t, everybody);
       return Promise.resolve({ t, poses, ms: performance.now() - start });
     },
     close: () => detector.close(),
