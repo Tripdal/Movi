@@ -181,11 +181,13 @@ export class GameRunner {
     const frameMs = now - this.last;
     this.last = now;
     if (frameMs > 0) this.fps += (1000 / frameMs - this.fps) * 0.05;
+    // Motion takes small steps. Waiting for a person follows the real clock, or it would drag on a slow computer.
     const dt = Math.min(0.1, frameMs / 1000);
+    const realDt = Math.min(0.5, frameMs / 1000);
 
     if (this.phase === 'countdown') {
       const before = Math.ceil(this.countdown);
-      this.countdown -= dt;
+      this.countdown -= realDt;
       const after = Math.ceil(this.countdown);
       if (after <= 0) {
         this.enter('playing');
@@ -204,7 +206,7 @@ export class GameRunner {
       this.game?.idle?.(dt);
       this.options.breakClock.rest(dt);
     }
-    this.cursor.update(dt, this.phase === 'paused' || this.phase === 'break');
+    this.cursor.update(realDt, this.phase === 'paused' || this.phase === 'break');
   };
 
   private resize = () => this.game?.resize(this.element.clientWidth, this.element.clientHeight);

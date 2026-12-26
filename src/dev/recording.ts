@@ -37,15 +37,13 @@ export class Recorder {
     this.frames.push({ ...frame, t: round(frame.t - this.start, 1) });
   }
 
-  /** Times are on the same clock as the frames. */
+  /** Times are on the same clock as the frames. A label may come before the first frame, as in the guided test. */
   label(gesture: string, t: number, until?: number): void {
-    const start = this.start ?? t;
-    const label: Label = { gesture, t: Math.round(t - start) };
-    if (until !== undefined) label.until = Math.round(until - start);
-    this.labels.push(label);
+    this.labels.push(until === undefined ? { gesture, t } : { gesture, t, until });
   }
 
   finish(): Recording {
+    const start = this.start ?? 0;
     return {
       app: 'movi',
       version: 1,
@@ -58,7 +56,11 @@ export class Recorder {
           pose.map((p) => ({ x: round(p.x, 4), y: round(p.y, 4), z: round(p.z, 4), visibility: round(p.visibility, 2) })),
         ),
       })),
-      labels: this.labels,
+      labels: this.labels.map(({ gesture, t, until }) => ({
+        gesture,
+        t: Math.round(t - start),
+        ...(until === undefined ? {} : { until: Math.round(until - start) }),
+      })),
     };
   }
 }

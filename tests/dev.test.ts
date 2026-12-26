@@ -44,6 +44,17 @@ describe('recording', () => {
     );
   });
 
+  test('keeps label times that were planned before the first frame arrived', () => {
+    const recorder = new Recorder(recording.profile, '');
+    recorder.label('still', 6500, 10_500);
+    recorder.label('jump', 10_500);
+    recorder.frame({ ...recording.frames[0]!, t: 5000 });
+    expect(recorder.finish().labels).toEqual([
+      { gesture: 'still', t: 1500, until: 5500 },
+      { gesture: 'jump', t: 5500 },
+    ]);
+  });
+
   test.each(['', '{}', '{"app":"movi","version":1}', '[1,2]'])('refuses a file that is not a recording: %s', (text) =>
     expect(() => parseRecording(text)).toThrow(),
   );

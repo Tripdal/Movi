@@ -62,6 +62,21 @@ test('a raised hand can press a button', async ({ page }) => {
   await expect(page.locator('.game[data-phase="countdown"]')).toBeVisible({ timeout: 10_000 });
 });
 
+test('holding a button takes about a second even when the picture is very slow', async ({ page }) => {
+  await page.goto('./?sim');
+  await page.click('[data-id="game-playground"]');
+  await expect(playing(page)).toBeVisible({ timeout: 25_000 });
+  await page.keyboard.press('Escape');
+  const resume = (await page.locator('[data-id="resume"]').boundingBox())!;
+  // Every picture now takes 400 ms, as on a computer that is far too slow for the game.
+  await page.evaluate(() => {
+    const original = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => original((t) => setTimeout(() => callback(t), 400));
+  });
+  await page.mouse.move(resume.x + resume.width / 2, resume.y + resume.height / 2);
+  await expect(page.locator('.game[data-phase="countdown"]')).toBeVisible({ timeout: 10_000 });
+});
+
 test('calibration finds a player who stands still', async ({ page }) => {
   const check = watch(page);
   await page.goto('./?sim&setup');
