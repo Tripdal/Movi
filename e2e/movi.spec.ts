@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { watch } from './watch';
+import { drawLess, watch } from './watch';
 
 const playing = (page: Page) => page.locator('.game[data-phase="playing"]');
 const count = (page: Page, gesture: string) => page.locator(`[data-gesture="${gesture}"] b`);
@@ -10,11 +10,12 @@ async function hold(page: Page, key: string, ms: number): Promise<void> {
   await page.keyboard.up(key);
 }
 
-// This machine draws without a graphics card. A small and simple picture keeps the movements fluent.
+// Test machines draw without a graphics card. A small and simple picture keeps the movements fluent.
 test.use({ viewport: { width: 480, height: 270 } });
-test.beforeEach(({ page }) =>
-  page.addInitScript(() => localStorage.getItem('movi.settings') ?? localStorage.setItem('movi.settings', JSON.stringify({ version: 1, data: { quality: 'low' } }))),
-);
+test.beforeEach(async ({ page }) => {
+  await drawLess(page);
+  await page.addInitScript(() => localStorage.getItem('movi.settings') ?? localStorage.setItem('movi.settings', JSON.stringify({ version: 1, data: { quality: 'low' } })));
+});
 
 test('the playground can be played with the keyboard from start to finish', async ({ page }) => {
   const check = watch(page);

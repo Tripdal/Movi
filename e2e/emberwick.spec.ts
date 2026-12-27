@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { watch } from './watch';
+import { drawLess, watch } from './watch';
 
 const KEYS: Record<string, string> = { shield: '1', lightning: '2', fire: '3', meteor: '4', wind: '5' };
 const DODGES: Record<string, string> = { duckStart: 'ArrowDown', dodgeLeft: 'ArrowLeft', dodgeRight: 'ArrowRight' };
@@ -34,6 +34,7 @@ async function play(page: Page, done: () => Promise<boolean>): Promise<void> {
 }
 
 async function start(page: Page, save: object): Promise<void> {
+  await drawLess(page);
   await page.addInitScript((data) => {
     localStorage.setItem('movi.mage', JSON.stringify({ version: 1, data }));
     localStorage.setItem('movi.settings', JSON.stringify({ version: 1, data: { quality: 'low', difficulty: 'small' } }));

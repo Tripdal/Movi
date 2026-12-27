@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { watch } from './watch';
+import { drawLess, watch } from './watch';
 
 async function start(page: Page, save: object): Promise<void> {
+  await drawLess(page);
   await page.addInitScript((data) => {
     if (localStorage.getItem('movi.run')) return;
     localStorage.setItem('movi.run', JSON.stringify({ version: 1, data }));
