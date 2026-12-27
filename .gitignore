@@ -9,3 +9,6 @@ playwright-report/
 # Landmark recordings of real children. This repository is public, so they stay out of it.
 recordings/
 public/licences/
+# Downloads that the art scripts fetch again.
+art/source/polyhaven/
+public/basis/
