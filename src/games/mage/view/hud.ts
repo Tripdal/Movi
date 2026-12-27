@@ -126,7 +126,7 @@ export class Hud {
     if (this.warning.dataset.icon === icon) return;
     this.warning.dataset.icon = icon;
     // The sign stands on the side where there is room, so it shows the way as well.
-    this.warning.style.left = `${icon === 'dodgeLeft' ? 27 : icon === 'dodgeRight' ? 73 : 50}%`;
+    this.warning.style.left = `${icon === 'dodgeLeft' ? 27 : icon === 'dodgeRight' ? 73 : icon === 'block' ? 66 : 50}%`;
     this.warning.style.top = icon === 'duckStart' ? '24%' : '58%';
     this.warning.replaceChildren(el('span', { class: 'icon', html: GESTURE_ICONS[icon] }));
     this.warning.animate([{ transform: 'translate(-50%, -50%) scale(.4)' }, { transform: 'translate(-50%, -50%)' }], { duration: 300, easing: 'cubic-bezier(.3,1.7,.5,1)' });
