@@ -101,7 +101,8 @@ export class AirDrawing implements DrawingInput {
   private withLight(hand: Readonly<HandState>, light: Point | null, side: Side, dt: number): Point {
     const lamp = this.lamp[side];
     lamp.dark = light ? 0 : lamp.dark + dt;
-    const k = 1 - Math.exp(-dt / 0.07);
+    // Between two lines nobody sees a jump, and the new line has to begin exactly at the light.
+    const k = light && !this.stroke ? 1 : 1 - Math.exp(-dt / 0.07);
     if (light) {
       lamp.x += (light.x - hand.x - lamp.x) * k;
       lamp.y += (light.y - hand.y - lamp.y) * k;
