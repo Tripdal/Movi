@@ -12,3 +12,4 @@ public/licences/
 # Downloads that the art scripts fetch again.
 art/source/polyhaven/
 public/basis/
+__pycache__/

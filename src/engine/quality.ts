@@ -7,12 +7,19 @@ export interface QualitySettings {
   shadowMapSize: number;
   shadowBlur: number;
   antialias: boolean;
+  /** Soft glow around bright things. */
+  glow: boolean;
+  /** Dark corners where things touch, worked out from the picture. */
+  corners: boolean;
+  /** Share of the plants and of the particles that are drawn. */
+  plants: number;
+  particles: number;
 }
 
 export const QUALITY: Record<QualityLevel, QualitySettings> = {
-  low: { level: 'low', pixelRatio: 0.85, shadowMapSize: 512, shadowBlur: 1, antialias: true },
-  medium: { level: 'medium', pixelRatio: 1.25, shadowMapSize: 1024, shadowBlur: 2.5, antialias: true },
-  high: { level: 'high', pixelRatio: 2, shadowMapSize: 2048, shadowBlur: 4, antialias: true },
+  low: { level: 'low', pixelRatio: 0.85, shadowMapSize: 1024, shadowBlur: 1.5, antialias: true, glow: false, corners: false, plants: 0.35, particles: 0.5 },
+  medium: { level: 'medium', pixelRatio: 1.25, shadowMapSize: 1024, shadowBlur: 2.5, antialias: true, glow: true, corners: false, plants: 0.65, particles: 0.8 },
+  high: { level: 'high', pixelRatio: 2, shadowMapSize: 2048, shadowBlur: 3.5, antialias: true, glow: true, corners: true, plants: 1, particles: 1 },
 };
 
 const WINDOW_MS = 2500;
