@@ -14,9 +14,10 @@ feeling wins. The second promise is that it looks stunning.
 | `npm run check` | Type check, linter, unit tests and build. Run before every commit |
 | `npm run test:e2e` | Browser tests against the build (run `npm run build` first) |
 | `MOVI_URL=https://… npm run test:e2e` | The same tests against the deployed page |
+| `npm run art` | Rebuilds all models and surfaces with Blender (about 4 minutes). `npm run art -- dash` only one part |
 | `npm run eval -- recordings/*.json` | Detection numbers for real recordings with the current gesture code |
 
-Address options: `?sim` keyboard play, `?sim&setup` with calibration, `?debug` debug overlay, `?model=lite` or `full`,
+`?gallery=…` shows single models (developer tool). Address options: `?sim` keyboard play, `?sim&setup` with calibration, `?debug` debug overlay, `?model=lite` or `full`,
 `?people=1` to `3`. The key **D** opens the debug overlay at any time. It lists the keys of the simulated body, records,
 runs the guided test and replays files.
 
@@ -62,6 +63,11 @@ runs the guided test and replays files.
 
 Gesture thresholds: `JUMP`, `DUCK`, `DODGE` in `bodyGestures.ts`, `SWING`, `PUSH`, `HANDS_UP` in `armGestures.ts`,
 run detection in `runDetector.ts`, smoothing in `poseSmoother.ts`, drift in `neutralPose.ts`.
+Drawing: `DRAWING` in `airDrawing.ts`, `RECOGNISER` in `recogniser.ts`. Props: `LIGHT` in `light.ts`, `BLADE` in `blade.ts`.
+Sword: `SWORD` in `airSword.ts`. Emberwick: `RULES` in `battle.ts`, `REACH` in `lifter.ts`. Dash & Bonk: `COURSE` in `course.ts`,
+`RULES` in `run.ts`, `STEERING` in `moves.ts`. Graphics levels: `QUALITY` in `quality.ts`.
+
+Browser tests use `drawLess` (every 15th picture), because test machines have no graphics card. They say nothing about speed.
 
 Known limits: clear jumps need about 10 tracked frames per second, small ones about 15. `push` relies on depth from a
 single camera, which is the least certain value of all.

@@ -95,6 +95,28 @@ first guesses. Each one is a single value or setting, listed under "To be decide
 | M6 | Shadow: sneaking, sidesteps, daggers. Spellbook with more spells, up to 5 equipped |
 | M7 | Performance, sound, balancing, loading, error states, final art pass, licence check, rule check |
 
+### What differs from the first brief
+
+- Shapes are compared as 40 ordered points instead of the $P or $Q method. In our measurements with imitated drawings it told the shapes
+  apart well, and it knows the direction of a line.
+- The battle mage charges a light wave with good hits instead of drawing spells: one hand cannot hold a sword and draw.
+- All models are our own. Only surfaces and skies come from outside (Poly Haven, CC0).
+- Low quality is slightly above its budget of 200k triangles when shadows are counted: 215k to 318k, 101 to 175 draw calls.
+
+### To be decided by real tests
+
+Each of these is a first guess, made without a child in front of the camera.
+
+| Question | Now | Where |
+|---|---|---|
+| How does a drawn stroke start and stop? | `auto`: raised hand that moves, short stop ends it. Also built: closed fist, light wand | `strategy` in `airDrawing.ts` |
+| How exact must a drawing be? | generous | `RECOGNISER` in `recogniser.ts` |
+| How long is the warning before an attack or a hurdle? | per level | `RULES` in `battle.ts` and `run.ts` |
+| How fast is the run, how far apart are the hurdles? | per level | `COURSE` in `course.ts` |
+| How far must a child step to change the lane? | half a torso | `STEERING` in `moves.ts` |
+| Which movement counts as a sword cut? | speed and length | `SWORD` in `airSword.ts` |
+| How deep must a small child crouch? | per level | `crouch` in both `RULES` |
+
 Done means: build, types, linter and tests pass; both games can be played from start to finish with simulated input and without
 console errors; the deployed page works; the user has one test checklist of at most 6 points.
 

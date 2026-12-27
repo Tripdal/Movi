@@ -60,13 +60,20 @@ A sunny Saturday morning. Everything looks as if it would squeak when squeezed.
 - High sun, clear short shadows, very clean silhouettes, the path is the calmest and lightest surface.
 - Hazards share one language: red and white means "do something". Logs = jump, hanging branches = duck, side blocks = dodge.
 
+- The Bonker, a wobbling clown skittle, is the mascot. It laughs and bobs, and it never looks dangerous.
+- One loop of 240 m with three moods: sunflower fields, blossoming orchard, hamlet with windmill. Balloons drift far behind.
+
+## Playground
+
+The village green of Dash & Bonk. Pim faces the child like a mirror, large and in the middle, on calm sand.
+
 ## Quality levels
 
 | | Low (integrated) | Medium (MX230) | High |
 |---|---|---|---|
 | Resolution | 0.85 | 1.25 | up to 2 |
-| Shadows | 512, sun only | 1024 | 2048, soft |
-| Grass | 30 % | 60 % | 100 % |
+| Shadows | 1024, short range | 1024 | 2048, soft |
+| Grass | 22 % | 65 % | 100 % |
 | After-effects | grading in the material | bloom | bloom, ambient occlusion, light shafts |
 | Budget | 150 draw calls, 200k triangles | 220, 400k | 350, 900k |
 
