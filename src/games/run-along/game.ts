@@ -9,6 +9,7 @@ import type { GestureIcon } from '../../engine/icons';
 import { Kindness } from '../../engine/kindness';
 import { characterLook } from '../../engine/look';
 import { Music } from '../../engine/music';
+import type { QualityLevel } from '../../engine/quality';
 import { until, wait, type Script } from '../../engine/script';
 import { damp, Stage } from '../../engine/stage';
 import { browserStorage, createStore } from '../../engine/storage';
@@ -32,6 +33,9 @@ interface Save {
   /** Metres of the run that was left in the middle, so a break costs nothing. */
   at: number;
 }
+
+/** Hurdles are visible long before they are announced, on every level. */
+const seenOn = (level: QualityLevel) => (level === 'low' ? 64 : 95);
 
 /** Where the camera stands, seen from the hero, and where it looks. */
 interface View {
@@ -425,6 +429,7 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
   stage.onResize = (pixels) => particles.resize(pixels, camera.fov);
   particles.amount = quality.particles * (calm ? 0.6 : 1);
   stage.setQuality(quality);
+  props.seen = seenOn(quality.level);
   snap();
 
   return {
@@ -447,6 +452,7 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
     setQuality(next) {
       stage.setQuality(next);
       world.setQuality(next);
+      props.seen = seenOn(next.level);
       particles.amount = next.particles * (calm ? 0.6 : 1);
     },
     dispose() {

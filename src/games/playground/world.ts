@@ -186,7 +186,7 @@ export class World {
   setQuality(quality: QualitySettings): void {
     for (const g of this.grass) g.density(quality.plants);
     const { level } = quality;
-    this.forest.reach = level === 'high' ? { near: 18, far: 100, small: 62 } : level === 'medium' ? { near: 12, far: 85, small: 46 } : { near: 7, far: 70, small: 30 };
+    this.forest.reach = level === 'high' ? { near: 18, far: 100, small: 62 } : level === 'medium' ? { near: 12, far: 85, small: 46 } : { near: 5, far: 62, small: 24 };
     this.backdrop.shadowRange(level === 'low' ? 8 : 11);
   }
 

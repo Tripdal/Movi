@@ -99,6 +99,19 @@ describe.each(['auto', 'grip', 'light'] as const)('drawing in the air, strategy 
 });
 
 describe('drawing in the air', () => {
+  test.each(['auto', 'grip'] as const)('the shapes from the spellbook work as well, strategy %s', (strategy) => {
+    const more = ['caret', 'eight', 'heart', 'snake', 'square'];
+    for (const shape of more) {
+      let good = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const s = drawSeries([shape], { seed, mess: 0.8 });
+        const { events } = play(s.seconds, s.motion, { setup: enable(strategy, more), extras: (t) => ({ grips: { left: 'open', right: s.drawing(t) ? 'closed' : 'open' } }) });
+        if (events.some((e) => e.type === 'drawn' && e.shape === shape)) good++;
+      }
+      expect(good, shape).toBeGreaterThanOrEqual(16);
+    }
+  });
+
   test('the spell comes within half a second after the last line', () => {
     const series = drawSeries(['circle'], { seed: 5, pause: 1 });
     let end = 0;

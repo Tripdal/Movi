@@ -50,7 +50,10 @@ export class World {
   private readonly horizon: Group;
   private readonly sails: Object3D[] = [];
   private readonly balloons: { group: Group; home: Vector3; phase: number }[] = [];
+  private readonly houses: Group[] = [];
   private meadows = 20;
+  /** Metres up to which houses are drawn. */
+  private view = 140;
   private t = 0;
   private drift = 0;
 
@@ -203,6 +206,7 @@ export class World {
         holder.rotation.y = turn;
         holder.scale.setScalar(size);
         this.scene.add(holder);
+        this.houses.push(holder);
       }
     }
     for (const [x, y, z, size, colour] of [[-21, 8.5, -58, 0.95, '#ffffff'], [27, 11, -78, 1.1, '#8fd8ff'], [7, 17, -104, 1.1, '#ffe48a']] as const) {
@@ -223,7 +227,8 @@ export class World {
     for (const g of this.grass) g.density(quality.plants);
     const { level } = quality;
     this.meadows = level === 'high' ? 40 : level === 'medium' ? 28 : 18;
-    this.forest.reach = level === 'high' ? { near: 17, far: 100, small: 62 } : level === 'medium' ? { near: 10, far: 85, small: 46 } : { near: 4, far: 62, small: 32 };
+    this.forest.reach = level === 'high' ? { near: 17, far: 100, small: 62 } : level === 'medium' ? { near: 10, far: 85, small: 46 } : { near: 3, far: 56, small: 26 };
+    this.view = level === 'low' ? 72 : 140;
     this.backdrop.shadowRange(level === 'low' ? 8 : 12);
   }
 
@@ -237,6 +242,7 @@ export class World {
       g.mesh.visible = Math.abs(g.middle - focus.z + 6) < this.meadows;
     }
     this.forest.update(focus);
+    for (const h of this.houses) h.visible = Math.abs(h.position.z - focus.z) < this.view;
     for (const s of this.sails) s.rotation.z += dt * 0.55;
     // Balloons travel with the hero, much slower than the land, like everything that is far away.
     for (const { group, home, phase } of this.balloons) {

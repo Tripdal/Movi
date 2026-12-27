@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { HoldTimer } from '../src/engine/holdTimer';
 import { translate, type Language } from '../src/engine/i18n';
-import { QualityController } from '../src/engine/quality';
+import { benchmark, QualityController, type QualityLevel } from '../src/engine/quality';
 import { createStore, type StorageLike } from '../src/engine/storage';
 import { BreakClock } from '../src/engine/breakClock';
 import cs from '../src/i18n/cs.json';
@@ -164,5 +164,42 @@ describe('break reminder', () => {
     let reminded = false;
     for (let s = 0; s < 5 * 60; s++) reminded ||= clock.play(1);
     expect(reminded).toBe(false);
+  });
+});
+
+describe('quick benchmark before a game starts', () => {
+  /** A computer that needs this many ms per picture, and longer for the first one of each level. */
+  const computer = (ms: Record<QualityLevel, number>) => {
+    const drawn: QualityLevel[] = [];
+    let first = '';
+    return {
+      drawn,
+      draw: (level: QualityLevel) => {
+        drawn.push(level);
+        if (first === level) return ms[level];
+        first = level;
+        return ms[level] * 20;
+      },
+    };
+  };
+
+  test('a fast computer keeps the best level, although the first picture is slow', () => {
+    expect(benchmark('high', computer({ high: 6, medium: 4, low: 2 }).draw)).toBe('high');
+  });
+  test('a weaker computer gets the first level that leaves time for the tracking', () => {
+    expect(benchmark('high', computer({ high: 30, medium: 11, low: 5 }).draw)).toBe('medium');
+    expect(benchmark('high', computer({ high: 40, medium: 22, low: 12 }).draw)).toBe('low');
+  });
+  test('it never goes above the level it starts from', () => {
+    expect(benchmark('medium', computer({ high: 1, medium: 1, low: 1 }).draw)).toBe('medium');
+  });
+  test('a very slow computer is not kept busy', () => {
+    const slow = computer({ high: 900, medium: 500, low: 200 });
+    expect(benchmark('high', slow.draw)).toBe('low');
+    expect(slow.drawn.length).toBeLessThanOrEqual(2);
+  });
+  test('one hiccup does not count', () => {
+    let n = 0;
+    expect(benchmark('high', () => (n++ === 2 ? 80 : 7))).toBe('high');
   });
 });

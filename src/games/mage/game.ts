@@ -14,7 +14,7 @@ import { damp, Stage } from '../../engine/stage';
 import { browserStorage, createStore } from '../../engine/storage';
 import { shapeLine, type Side, type SwingDirection } from '../../tracking/api';
 import { Battle, STEP, type BodyNow } from './rules/battle';
-import { QUEST, SPELLS, spellOf, STARTER, type Answer, type Cut, type Spell, type SpellId, type Style } from './rules/spells';
+import { atHand, QUEST, SPELLS, spellOf, STARTER, type Answer, type Cut, type Spell, type SpellId, type Style } from './rules/spells';
 import { isBuilt, nextPiece, pay, place, spellbook, type VillageState } from './rules/village';
 import { Armoury } from './view/armoury';
 import { Carry } from './view/builder';
@@ -47,7 +47,7 @@ interface View {
   lookUp: number;
   ahead: number;
 }
-const WALK: View = { side: 0.5, up: 2.1, back: 4.5, lookSide: 0.1, lookUp: 0.7, ahead: 4 };
+const WALK: View = { side: 0.15, up: 2.1, back: 4.5, lookSide: 0.1, lookUp: 0.7, ahead: 4 };
 const FIGHT: View = { side: 0, up: 2.2, back: 4.5, lookSide: 0, lookUp: 0.5, ahead: 3.2 };
 const BOSS: View = { side: 0, up: 1.9, back: 5.4, lookSide: 0, lookUp: 1.25, ahead: 5 };
 
@@ -428,7 +428,7 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
   function* quest(): Script {
     const before = fireflies;
     let splats = 0;
-    equip(spellbook(save.get()).filter((id) => save.get().equipped.includes(id)));
+    equip(atHand(spellbook(save.get()), save.get().equipped));
     drawing(false);
     music.play(QUEST_SONG);
     const first = Math.min(save.get().stop, QUEST.length - 1);
@@ -510,7 +510,8 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
     const [x, xa] = [roadX(z), roadX(z - view.ahead)];
     const ground = groundY(x, z);
     return {
-      eye: new Vector3(x + view.side + lane() * 0.22, ground + view.up, z + view.back),
+      // On the way the camera stays above the road, or it would cut corners through trees and walls.
+      eye: new Vector3((view === WALK ? roadX(z + view.back) : x) + view.side + lane() * 0.22, ground + view.up, z + view.back),
       look: new Vector3(x * 0.45 + xa * 0.55 + view.lookSide + lane() * 0.1, ground + view.lookUp, z - view.ahead),
     };
   }

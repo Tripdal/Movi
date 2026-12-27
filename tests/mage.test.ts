@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { Kindness } from '../src/engine/kindness';
 import { Battle, type BattleEvent, type BodyNow } from '../src/games/mage/rules/battle';
 import { Lifter, type Loose } from '../src/games/mage/rules/lifter';
-import { feared, QUEST, SPELLS, spellOf, STARTER, type SpellId } from '../src/games/mage/rules/spells';
+import { atHand, feared, QUEST, SPELLS, spellOf, STARTER, type SpellId } from '../src/games/mage/rules/spells';
 import { BUILDINGS, nextPiece, pay, place, spellbook, type VillageState } from '../src/games/mage/rules/village';
 
 const STILL: BodyNow = { lane: 0, crouch: 0, lift: 0 };
@@ -236,6 +236,15 @@ describe('village', () => {
 
 describe('more spells', () => {
   const PICKS: SpellId[] = ['ice', 'vines', 'slow', 'heart', 'wall'];
+
+  test('a mage always has something to fight with, whatever was saved or chosen', () => {
+    expect(atHand(STARTER, ['wind', 'fire'])).toEqual(['fire', 'wind']);
+    // Spells that are not known, or none at all.
+    expect(atHand(STARTER, ['ice', 'heart'])).toEqual(STARTER);
+    expect(atHand(STARTER, [])).toEqual(STARTER);
+    // Only spells that protect: one that fights comes along.
+    expect(atHand([...STARTER, 'heart', 'wall'], ['shield', 'heart', 'wall'])).toEqual(['shield', 'heart', 'wall', 'fire']);
+  });
 
   test('finished houses open pages of the spellbook', () => {
     const pieces = (id: string) => BUILDINGS.find((b) => b.id === id)!.pieces.map((p) => `${id}-${p}`);

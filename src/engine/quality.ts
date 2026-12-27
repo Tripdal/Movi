@@ -17,7 +17,7 @@ export interface QualitySettings {
 }
 
 export const QUALITY: Record<QualityLevel, QualitySettings> = {
-  low: { level: 'low', pixelRatio: 0.85, shadowMapSize: 1024, shadowBlur: 1.5, antialias: true, glow: false, corners: false, plants: 0.35, particles: 0.5 },
+  low: { level: 'low', pixelRatio: 0.85, shadowMapSize: 1024, shadowBlur: 1.5, antialias: true, glow: false, corners: false, plants: 0.22, particles: 0.5 },
   medium: { level: 'medium', pixelRatio: 1.25, shadowMapSize: 1024, shadowBlur: 2.5, antialias: true, glow: true, corners: false, plants: 0.65, particles: 0.8 },
   high: { level: 'high', pixelRatio: 2, shadowMapSize: 2048, shadowBlur: 3.5, antialias: true, glow: true, corners: true, plants: 1, particles: 1 },
 };
@@ -59,4 +59,24 @@ export class QualityController {
     this.settle = 800;
     return true;
   }
+}
+
+/** A picture may take this long. The rest of the 16 ms belongs to the browser and the tracking. */
+const COMFORTABLE_MS = 12.5;
+/** So slow that the level in the middle would not help either. */
+const HOPELESS_MS = 60;
+
+/** Finds the best level that runs smoothly. `draw` draws one real picture on a level and returns the time in ms. */
+export function benchmark(best: QualityLevel, draw: (level: QualityLevel) => number): QualityLevel {
+  for (const level of (['high', 'medium'] as const).slice(best === 'high' ? 0 : best === 'medium' ? 1 : 2)) {
+    // The first picture prepares textures and shaders and says nothing about the speed.
+    draw(level);
+    const times: number[] = [];
+    while (times.length < 3) {
+      times.push(draw(level));
+      if (times[0]! > HOPELESS_MS) return 'low';
+    }
+    if (times.sort((a, b) => a - b)[1]! <= COMFORTABLE_MS) return level;
+  }
+  return 'low';
 }

@@ -46,6 +46,13 @@ export const SPELLS: Record<SpellId, Spell> = {
 /** What a new mage knows. At most five spells are ready at a time. */
 export const STARTER: SpellId[] = ['shield', 'lightning', 'fire', 'meteor', 'wind'];
 
+/** The chosen spells out of those the player knows. There is always one that can win a fight. */
+export function atHand(known: readonly SpellId[], chosen: readonly SpellId[]): SpellId[] {
+  const mine = known.filter((id) => chosen.includes(id));
+  if (mine.length === 0) return [...STARTER];
+  return mine.some((id) => SPELLS[id].reach !== 'self') ? mine : [...mine.slice(0, 4), 'fire'];
+}
+
 export const spellOf = (shape: string | null): Spell | null => Object.values(SPELLS).find((s) => s.shape === shape) ?? null;
 
 /** The spell a creature cannot stand, out of those the player has with them. Any other attack will do if there is none. */

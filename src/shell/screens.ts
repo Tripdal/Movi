@@ -64,9 +64,10 @@ export function problemScreen(problem: CameraProblem, onRetry: () => void, onHom
 
 export function creditsScreen(onDone: () => void): HTMLElement {
   const work: [string, string][] = [
-    ['MediaPipe Tasks Vision, Pose Landmarker', 'Google, Apache License 2.0'],
+    ['MediaPipe Tasks Vision, Pose and Hand Landmarker', 'Google, Apache License 2.0'],
     ['Three.js', 'three.js authors, MIT License'],
     ['Baloo 2', 'Ek Type, SIL Open Font License 1.1'],
+    ['Poly Haven, CC0', 'Charlotte Baglioni, Dario Barresi, Rico Cilliers, eye-candy.xyz, Jarod Guest, Dimitrios Savva, Rob Tuytel, Greg Zaal'],
   ];
   return el(
     'main',

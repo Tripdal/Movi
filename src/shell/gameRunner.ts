@@ -5,7 +5,7 @@ import type { Game, GameManifest } from '../engine/game';
 import { HandCursor } from '../engine/handCursor';
 import { t } from '../engine/i18n';
 import { ICONS } from '../engine/icons';
-import { QUALITY, QualityController, type QualityLevel } from '../engine/quality';
+import { benchmark, QUALITY, QualityController, type QualityLevel } from '../engine/quality';
 import type { TrackingSession } from '../tracking/session';
 import { settings } from './settings';
 
@@ -91,6 +91,29 @@ export class GameRunner {
       return;
     }
     this.game = game;
+    if (settings.get().quality === 'auto' && game.idle) this.chooseLevel(game);
+  }
+
+  /** Draws a few real pictures behind the loading screen, so nobody has to watch the first seconds stutter. */
+  private chooseLevel(game: Game): void {
+    const gl = this.stage.querySelector('canvas')?.getContext('webgl2');
+    if (!gl) return;
+    game.resize(window.innerWidth, window.innerHeight);
+    let now = this.quality.level;
+    const use = (level: QualityLevel) => {
+      if (level !== now) game.setQuality(QUALITY[level]);
+      now = level;
+    };
+    const pixel = new Uint8Array(4);
+    this.quality.level = benchmark(now, (level) => {
+      use(level);
+      const start = performance.now();
+      game.idle!(1 / 60);
+      // Reading one pixel back makes the browser wait until the graphics card is really done.
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return performance.now() - start;
+    });
+    use(this.quality.level);
   }
 
   /** Call once the element is on the page. */

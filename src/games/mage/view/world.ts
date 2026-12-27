@@ -264,7 +264,7 @@ export class World {
     for (const s of this.shafts) s.visible = quality.level !== 'low';
     const { level } = quality;
     this.meadows = level === 'high' ? 24 : 12;
-    this.forest.reach = level === 'high' ? { near: 15, far: 95 } : level === 'medium' ? { near: 9, far: 70 } : { near: 3, far: 48 };
+    this.forest.reach = level === 'high' ? { near: 15, far: 95 } : level === 'medium' ? { near: 9, far: 70 } : { near: 2, far: 42 };
   }
 
   update(dt: number, focus: Vector3, hero: Vector3, particles: Particles): void {

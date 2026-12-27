@@ -6,7 +6,6 @@ import { mergeStill } from '../../../engine/merge';
 import type { Coin, Course, Hurdle } from '../rules/course';
 import { groundY, LANE, roadX } from './world';
 
-const SEEN = 95;
 const BEHIND = 7;
 
 /** Where the middle of the three lanes is, as seen from the hero. */
@@ -41,6 +40,8 @@ export class Props {
   private first = 0;
   private t = 0;
   private readonly dummy = new Object3D();
+  /** Metres ahead up to which things are shown. */
+  seen = 95;
 
   constructor(private readonly scene: Scene, model: GLTF, private readonly particles: Particles) {
     const shared = new Map<string, MeshStandardMaterial>();
@@ -125,7 +126,7 @@ export class Props {
     if (!this.course) return;
     this.t += dt;
     const { hurdles, coins, length } = this.course;
-    const seen = (at: number, behind = BEHIND) => at - distance < SEEN && at - distance > -behind;
+    const seen = (at: number, behind = BEHIND) => at - distance < this.seen && at - distance > -behind;
     for (const hurdle of hurdles) {
       const thing = this.things.get(hurdle.id);
       if (seen(hurdle.at) && hurdle.id >= this.first) this.move(thing ?? this.show(hurdle), dt, heroZ - (hurdle.at - distance));
