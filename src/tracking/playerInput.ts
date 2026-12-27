@@ -1,5 +1,8 @@
 /** The clean API that games use. No pixels, no landmark numbers: every length is in torso lengths of the player. */
 
+import type { DrawingInput } from './drawing/airDrawing';
+import type { Point } from './drawing/recogniser';
+
 export type Side = 'left' | 'right';
 export type SwingDirection = 'left' | 'right' | 'up' | 'down';
 
@@ -68,12 +71,15 @@ export type PlayerEvent = EventBase &
           | 'playerFound';
       }
     | { type: 'swing'; hand: Side; direction: SwingDirection; speed: number }
+    /** A line in the air has ended. `shape` is null when it looked like none of the wanted shapes. */
+    | { type: 'drawn'; hand: Side; shape: string | null; confidence: number; line: Point[] }
   );
 
 export type PlayerEventType = PlayerEvent['type'];
 
 export interface PlayerInput {
   readonly state: Readonly<PlayerState>;
+  readonly drawing: DrawingInput;
   /** Listen to every event. Returns a function that stops listening. */
   onEvent(listener: (event: PlayerEvent) => void): () => void;
 }

@@ -45,3 +45,7 @@
 .guided-prompt strong { font-size: 6vh; line-height: 1.1; }
 .guided-prompt b { width: 100%; height: 1.2vh; margin-top: 1.5vh; border-radius: 1vh; background: #e9d9b4; overflow: hidden; }
 .guided-prompt i { display: block; height: 100%; background: #f4633f; }
+.debug-panel .drawing summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.debug-panel .drawing-row { display: flex; gap: 10px; margin: 6px 0; }
+.debug-panel .drawing-view { width: 180px; height: 180px; border-radius: 8px; }
+.debug-panel .tools button.on { background: #ffbe3d; color: #16324a; }

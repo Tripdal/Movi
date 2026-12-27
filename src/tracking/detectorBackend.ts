@@ -1,10 +1,12 @@
 import type { WorkerReply, WorkerRequest } from './pose.worker';
+import { ExtraFinder } from './extraFinder';
 import type { DetectorOptions, PoseDetector } from './poseDetector';
-import type { RawLandmark } from './types';
+import type { ExtraWishes, FrameExtras, RawLandmark } from './types';
 
 export interface DetectionResult {
   t: number;
   poses: RawLandmark[][];
+  extras?: FrameExtras;
   /** Pure detection time. */
   ms: number;
 }
@@ -13,12 +15,14 @@ export interface DetectionResult {
 export interface DetectorBackend {
   readonly place: 'worker' | 'main thread';
   readonly delegate: 'GPU' | 'CPU';
-  detect(video: HTMLVideoElement, t: number, everybody: boolean): Promise<DetectionResult>;
+  detect(video: HTMLVideoElement, t: number, everybody: boolean, wishes: ExtraWishes): Promise<DetectionResult>;
   close(): void;
 }
 
 /** More pixels do not help: the detector scales the player to 256 pixels anyway. */
 const FRAME_WIDTH = 640;
+/** Hands and swords are small, so they need the details. */
+const DETAILED_WIDTH = 1280;
 
 async function workerBackend(options: DetectorOptions): Promise<DetectorBackend> {
   const worker = new Worker(new URL('./pose.worker.ts', import.meta.url), { type: 'module' });
@@ -40,10 +44,10 @@ async function workerBackend(options: DetectorOptions): Promise<DetectorBackend>
     return {
       place: 'worker',
       delegate: ready.delegate,
-      async detect(video, t, everybody) {
-        const resizeWidth = Math.min(FRAME_WIDTH, video.videoWidth);
+      async detect(video, t, everybody, wishes) {
+        const resizeWidth = Math.min(wishes.grips || wishes.blade || wishes.light ? DETAILED_WIDTH : FRAME_WIDTH, video.videoWidth);
         const image = await createImageBitmap(video, { resizeWidth, resizeQuality: 'low' });
-        const reply = await ask({ type: 'frame', image, t, everybody }, [image]);
+        const reply = await ask({ type: 'frame', image, t, everybody, wishes }, [image]);
         if (reply.type !== 'result') throw new Error('Unexpected reply from the pose worker');
         return reply;
       },
@@ -60,17 +64,23 @@ async function workerBackend(options: DetectorOptions): Promise<DetectorBackend>
 }
 
 async function mainThreadBackend(options: DetectorOptions): Promise<DetectorBackend> {
-  const { createPoseDetector } = await import('./poseDetector');
+  const { createHandDetector, createPoseDetector } = await import('./poseDetector');
+  const finder = typeof OffscreenCanvas === 'undefined' ? null : new ExtraFinder(() => createHandDetector(options, false));
   const detector: PoseDetector = await createPoseDetector(options, false);
   return {
     place: 'main thread',
     delegate: detector.delegate,
-    detect(video, t, everybody) {
+    detect(video, t, everybody, wishes) {
       const start = performance.now();
       const poses = detector.detect(video, t, everybody);
-      return Promise.resolve({ t, poses, ms: performance.now() - start });
+      const player = poses.length === 1 ? poses[0] : undefined;
+      const extras = finder?.find(video, video.videoWidth, video.videoHeight, player, wishes);
+      return Promise.resolve({ t, poses, extras, ms: performance.now() - start });
     },
-    close: () => detector.close(),
+    close() {
+      detector.close();
+      finder?.close();
+    },
   };
 }
 

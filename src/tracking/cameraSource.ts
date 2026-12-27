@@ -1,6 +1,6 @@
 import { createBackend, type DetectorBackend } from './detectorBackend';
 import { FrameGate, ModelTuner, Rolling } from './timing';
-import type { ModelName, PoseFrame, PoseSource } from './types';
+import type { ExtraWishes, ModelName, PoseFrame, PoseSource } from './types';
 
 export type CameraProblem = 'refused' | 'missing' | 'busy' | 'unsupported' | 'insecure' | 'other';
 
@@ -60,6 +60,7 @@ export class CameraPoseSource implements PoseSource {
   onFrame: ((frame: PoseFrame) => void) | null = null;
   /** Search the whole picture for everybody, or just follow the person from the last frame. Set by the session. */
   everybody = true;
+  wishes: ExtraWishes = {};
   /** Judge the speed of the device only while playing. Calibration always searches for everybody, which is slower. */
   measuring = false;
   /** The camera was unplugged or taken away while running. */
@@ -193,12 +194,12 @@ export class CameraPoseSource implements PoseSource {
       do {
         backend = this.backend;
         if (this.stopped || !backend) return;
-        const { t, poses, ms } = await backend.detect(this.video, this.captureT, this.everybody);
+        const { t, poses, extras, ms } = await backend.detect(this.video, this.captureT, this.everybody, this.wishes);
         if (this.stopped) return;
         this.detectMs.add(ms);
         const tuning = this.measuring && this.options.model === 'auto' && this.model === 'full';
         if (tuning && this.tuner.add(ms)) this.wantsLighterModel = true;
-        this.onFrame?.({ t, poses, aspect: this.video.videoWidth / this.video.videoHeight });
+        this.onFrame?.({ t, poses, aspect: this.video.videoWidth / this.video.videoHeight, ...(extras && { extras }) });
         if (this.wantsLighterModel && (this.options.mayUseLighterModel?.() ?? true)) this.switchToLighterModel();
       } while (this.gate.done());
     } catch (error) {
@@ -217,7 +218,7 @@ export class CameraPoseSource implements PoseSource {
     const prepare = async () => {
       const lighter = await createBackend({ ...this.detectorOptions(), model: 'lite' });
       // The first frame takes much longer than all others, so it happens before the swap.
-      if (!this.stopped) await lighter.detect(this.video, this.captureT, this.everybody);
+      if (!this.stopped) await lighter.detect(this.video, this.captureT, this.everybody, {});
       return lighter;
     };
     prepare().then(

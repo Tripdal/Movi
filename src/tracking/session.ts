@@ -20,6 +20,7 @@ export class TrackingSession {
   constructor(readonly source: PoseSource) {
     source.onFrame = (frame) => {
       this.tracker.process(frame);
+      source.wishes = this.tracker.wishes;
       const now = performance.now();
       if (source instanceof CameraPoseSource) {
         const { sight } = this.tracker;

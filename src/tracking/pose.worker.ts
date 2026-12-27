@@ -1,13 +1,14 @@
-import { createPoseDetector, type DetectorOptions, type PoseDetector } from './poseDetector';
-import type { RawLandmark } from './types';
+import { ExtraFinder } from './extraFinder';
+import { createHandDetector, createPoseDetector, type DetectorOptions, type PoseDetector } from './poseDetector';
+import type { ExtraWishes, FrameExtras, RawLandmark } from './types';
 
 export type WorkerRequest =
   | { type: 'init'; options: DetectorOptions }
-  | { type: 'frame'; image: ImageBitmap; t: number; everybody: boolean };
+  | { type: 'frame'; image: ImageBitmap; t: number; everybody: boolean; wishes: ExtraWishes };
 
 export type WorkerReply =
   | { type: 'ready'; delegate: 'GPU' | 'CPU' }
-  | { type: 'result'; t: number; poses: RawLandmark[][]; ms: number }
+  | { type: 'result'; t: number; poses: RawLandmark[][]; extras?: FrameExtras; ms: number }
   | { type: 'error'; message: string };
 
 // The page's security policy does not reach into workers, so the "nothing leaves our site" rule is repeated here.
@@ -31,6 +32,7 @@ Object.defineProperty(self, 'ModuleFactory', {
 
 const reply = (message: WorkerReply) => self.postMessage(message);
 let detector: PoseDetector | null = null;
+let finder: ExtraFinder | null = null;
 
 self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const message = event.data;
@@ -39,6 +41,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       detector?.close();
       detector = null;
       detector = await createPoseDetector(message.options, true);
+      finder = new ExtraFinder(() => createHandDetector(message.options, true));
       reply({ type: 'ready', delegate: detector.delegate });
       return;
     }
@@ -48,8 +51,11 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     }
     const start = performance.now();
     const poses = detector.detect(message.image, message.t, message.everybody);
+    // With several people in the picture it is not known yet which one plays.
+    const player = poses.length === 1 ? poses[0] : undefined;
+    const extras = finder?.find(message.image, message.image.width, message.image.height, player, message.wishes);
     message.image.close();
-    reply({ type: 'result', t: message.t, poses, ms: performance.now() - start });
+    reply({ type: 'result', t: message.t, poses, extras, ms: performance.now() - start });
   } catch (error) {
     reply({ type: 'error', message: error instanceof Error ? error.message : String(error) });
   }

@@ -1,10 +1,15 @@
 import { instantProfile, type BodyProfile } from '../tracking/calibration';
-import type { PoseFrame } from '../tracking/types';
+import { LM, type PoseFrame } from '../tracking/types';
+import { drawInAir, type DrawnStroke } from './airShapes';
 import { ARMS, bodyLandmarks, standing, torsoOf, WEBCAM, type BodyPose, type Vec3 } from './syntheticBody';
 
 const HEIGHT = 1.25;
 const T = torsoOf(HEIGHT);
 const GRAVITY = 9.81;
+
+const LIFT_S = 0.32;
+/** Drawn by the keys 1 to 9 and 0. */
+const SHAPES = ['circle', 'zigzag', 'triangle', 'spiral', 'vee', 'caret', 'snake', 'eight', 'square', 'heart'];
 
 /** Shown in the debug overlay. */
 export const SIMULATED_KEYS: [string, string][] = [
@@ -16,7 +21,8 @@ export const SIMULATED_KEYS: [string, string][] = [
   ['U', 'hands up'],
   ['F', 'push'],
   ['X / C', 'swing right / left'],
-  ['Mouse', 'right hand'],
+  ['Mouse', 'right hand, button: closed hand and light on'],
+  ['1 to 0', 'draw a shape'],
   ['L', 'leave the picture'],
 ];
 
@@ -28,6 +34,10 @@ export class SimulatedBody {
   private runPhase = 0;
   private pushTime = 0;
   private slash = { left: Infinity, right: Infinity };
+  private drawing: { stroke: DrawnStroke; t: number } | null = null;
+  /** The hand is closed and the wand is lit. */
+  private pen = false;
+  private waiting: string[] = [];
   /** Where the mouse wants the right hand, in torso lengths from the middle of the shoulders. */
   private pointer: { x: number; y: number } | null = null;
 
@@ -38,6 +48,12 @@ export class SimulatedBody {
     if (code === 'KeyX') this.slash.right = 0;
     if (code === 'KeyC') this.slash.left = 0;
     if (code === 'KeyF') this.pushTime = 0;
+    const digit = /^Digit(\d)$/.exec(code)?.[1];
+    if (digit) this.waiting.push(SHAPES[(Number(digit) + 9) % 10]!);
+  }
+
+  press(down: boolean): void {
+    this.pen = down;
   }
 
   keyUp(code: string): void {
@@ -47,6 +63,7 @@ export class SimulatedBody {
   releaseAll(): void {
     this.keys.clear();
     this.pointer = null;
+    this.pen = false;
   }
 
   point(target: { x: number; y: number } | null): void {
@@ -60,11 +77,29 @@ export class SimulatedBody {
   /** Moves on by `dt` seconds and returns the picture at time `t` in ms. */
   frame(t: number, dt: number): PoseFrame {
     this.step(dt);
-    const poses = this.keys.has('KeyL') ? [] : [bodyLandmarks(this.pose)];
-    return { t, aspect: WEBCAM.aspect, poses };
+    if (this.keys.has('KeyL')) return { t, aspect: WEBCAM.aspect, poses: [] };
+    const marks = bodyLandmarks(this.pose);
+    const { stroke, t: at } = this.drawing ?? { stroke: null, t: 0 };
+    const pen = this.pen || (stroke !== null && at > LIFT_S && at < LIFT_S + stroke.seconds);
+    const { x, y } = marks[LM.rightIndex]!;
+    return {
+      t,
+      aspect: WEBCAM.aspect,
+      poses: [marks],
+      extras: { grips: { left: 'open', right: pen ? 'closed' : 'open' }, ...(pen && this.lamp && { light: { side: 'right', at: { x, y }, colour: '#7fd4ff' } }) },
+    };
   }
 
+  /** `?lamp` in the address: the simulated player holds a light wand. */
+  lamp = false;
+
   private step(dt: number): void {
+    if (this.drawing) {
+      this.drawing.t += dt;
+      if (this.drawing.t > LIFT_S + this.drawing.stroke.seconds + 0.2) this.drawing = null;
+    }
+    const next = this.drawing ? undefined : this.waiting.shift();
+    if (next) this.drawing = { stroke: drawInAir(next, Math.random, 0.7, 5, 0.42), t: 0 };
     const p = this.pose;
     const down = (code: string) => (this.keys.has(code) ? 1 : 0);
     const ease = (from: number, to: number, tau: number) => from + (to - from) * (1 - Math.exp(-dt / tau));
@@ -102,7 +137,11 @@ export class SimulatedBody {
     let target = ARMS.down(side);
     let tau = 0.09;
     const slash = side === 1 ? this.slash.right : this.slash.left;
-    if (this.keys.has('KeyU')) {
+    if (side === 1 && this.drawing) {
+      const [x, y] = this.drawing.stroke.at(this.drawing.t - LIFT_S);
+      target = { x: x * 0.42 - 0.12, y: y * 0.42 - 0.12, z: 0.55 };
+      tau = this.drawing.t < LIFT_S ? 0.07 : 0.012;
+    } else if (this.keys.has('KeyU')) {
       target = ARMS.up(side);
     } else if (this.keys.has('KeyF')) {
       target = this.pushTime < 0.2 ? ARMS.chest(side) : ARMS.forward(side);

@@ -1,5 +1,5 @@
 import type { BodyProfile } from '../tracking/calibration';
-import { LANDMARK_COUNT, type PoseFrame } from '../tracking/types';
+import { LANDMARK_COUNT, type FrameExtras, type PoseFrame } from '../tracking/types';
 
 /** What the player was asked to do. `t` in ms from the start; `until` for things that last, such as running. */
 export interface Label {
@@ -72,12 +72,13 @@ export function serialise(recording: Recording): string {
     frames: recording.frames.map((f) => ({
       t: f.t,
       poses: f.poses.map((pose) => pose.flatMap((p) => [p.x, p.y, p.z, p.visibility])),
+      ...(f.extras && { extras: f.extras }),
     })),
   });
 }
 
 export function parseRecording(text: string): Recording {
-  const data = JSON.parse(text) as Omit<Recording, 'frames'> & { frames: { t: number; poses: number[][] }[] };
+  const data = JSON.parse(text) as Omit<Recording, 'frames'> & { frames: { t: number; poses: number[][]; extras?: FrameExtras }[] };
   const valid =
     data?.app === 'movi' &&
     data.version === 1 &&
@@ -91,6 +92,7 @@ export function parseRecording(text: string): Recording {
     frames: data.frames.map((f) => ({
       t: f.t,
       aspect: data.aspect,
+      ...(f.extras && { extras: f.extras }),
       poses: f.poses.map((flat) =>
         Array.from({ length: LANDMARK_COUNT }, (_, i) => ({
           x: flat[i * 4]!,

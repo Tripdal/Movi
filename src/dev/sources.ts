@@ -31,7 +31,7 @@ export class RecordingPoseSource implements PoseSource {
 }
 
 const TICK_MS = 1000 / 30;
-const CONTROL_KEYS = /^(Arrow|Space|Key[QERUFXCL]$|Shift)/;
+const CONTROL_KEYS = /^(Arrow|Space|Key[QERUFXCL]$|Digit|Shift)/;
 
 /** Keyboard and mouse as a source of poses, at 30 frames per second like a typical webcam. */
 export class SimulatedPoseSource implements PoseSource {
@@ -47,6 +47,8 @@ export class SimulatedPoseSource implements PoseSource {
     window.addEventListener('keyup', this.keyUp);
     window.addEventListener('blur', this.release);
     window.addEventListener('pointermove', this.pointerMove);
+    window.addEventListener('pointerdown', this.pointerDown);
+    window.addEventListener('pointerup', this.pointerUp);
     this.nextT = performance.now();
     this.timer = setInterval(() => {
       // On a slow computer the timer comes late. Catching up in equal steps keeps the simulated camera at 30 fps.
@@ -64,6 +66,8 @@ export class SimulatedPoseSource implements PoseSource {
     window.removeEventListener('keyup', this.keyUp);
     window.removeEventListener('blur', this.release);
     window.removeEventListener('pointermove', this.pointerMove);
+    window.removeEventListener('pointerdown', this.pointerDown);
+    window.removeEventListener('pointerup', this.pointerUp);
   }
 
   private keyDown = (event: KeyboardEvent) => {
@@ -76,6 +80,9 @@ export class SimulatedPoseSource implements PoseSource {
 
   private keyUp = (event: KeyboardEvent) => this.body.keyUp(event.code);
   private release = () => this.body.releaseAll();
+
+  private pointerDown = () => this.body.press(true);
+  private pointerUp = () => this.body.press(false);
 
   private pointerMove = (event: PointerEvent) => {
     this.body.point({

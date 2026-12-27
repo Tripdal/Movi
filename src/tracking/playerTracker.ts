@@ -1,4 +1,5 @@
 import { ArmGestures } from './armGestures';
+import { AirDrawing } from './drawing/airDrawing';
 import { measure, TORSO_PER_SHOULDER_WIDTH, type BodyPoint } from './body';
 import { BodyGestures } from './bodyGestures';
 import type { BodyProfile } from './calibration';
@@ -6,7 +7,7 @@ import { NeutralPose } from './neutralPose';
 import { neutralState, type JointName, type PlayerEvent, type PlayerInput, type PlayerState } from './playerInput';
 import { PlayerLock } from './playerLock';
 import { PoseSmoother } from './poseSmoother';
-import { LM, type PoseFrame } from './types';
+import { LM, type ExtraWishes, type ImagePoint, type PoseFrame } from './types';
 
 const JOINTS: Record<Exclude<JointName, 'head'>, number> = {
   leftShoulder: LM.leftShoulder,
@@ -26,6 +27,7 @@ const JOINTS: Record<Exclude<JointName, 'head'>, number> = {
 /** The whole path from raw landmarks to `PlayerInput`. Has no idea whether they come from a camera, a file or keys. */
 export class PlayerTracker implements PlayerInput {
   readonly state: PlayerState = neutralState();
+  readonly drawing = new AirDrawing();
   private listeners = new Set<(event: PlayerEvent) => void>();
   private profile: BodyProfile | null = null;
   private lock: PlayerLock | null = null;
@@ -38,6 +40,12 @@ export class PlayerTracker implements PlayerInput {
   sight: 'none' | 'tracked' | 'missing' = 'none';
   /** Smoothed landmarks of the player in mirrored image space. For the debug overlay only. */
   debugPoints: BodyPoint[] | null = null;
+
+  /** What the camera should look for besides the body, following what the game has switched on. */
+  get wishes(): ExtraWishes {
+    const { enabled, strategy } = this.drawing;
+    return { grips: enabled && strategy === 'grip', light: enabled && strategy !== 'grip' };
+  }
 
   onEvent(listener: (event: PlayerEvent) => void): () => void {
     this.listeners.add(listener);
@@ -52,6 +60,7 @@ export class PlayerTracker implements PlayerInput {
     this.smoother.reset();
     this.body = new BodyGestures();
     this.arms = new ArmGestures();
+    this.drawing.reset();
     this.lastT = null;
     Object.assign(this.state, neutralState(), { tracked: true });
   }
@@ -92,6 +101,11 @@ export class PlayerTracker implements PlayerInput {
     this.body.update(points, m, this.neutral, this.state, t, dt, this.emit);
     this.arms.update(points, m.shoulder, this.neutral.torso, this.state.hands, t, dt, this.emit);
     this.state.handsUp = this.arms.handsUp;
+    const unit = this.neutral.torso;
+    /** From the raw picture to torso lengths around the middle of the shoulders. */
+    const place = (p: ImagePoint) => ({ x: ((1 - p.x) * frame.aspect - m.shoulder.x) / unit, y: (m.shoulder.y - p.y) / unit });
+    const light = frame.extras?.light;
+    this.drawing.update(this.state.hands, frame.extras, light ? { ...place(light.at), side: light.side } : null, t, dt, this.emit);
     this.updateJoints(points, this.neutral);
     this.neutral.update(m, this.body.verticalSpeed, this.body.isAirborne, dt);
   }
@@ -108,6 +122,7 @@ export class PlayerTracker implements PlayerInput {
     if (!this.state.tracked) return;
     this.body.release(t / 1000, this.emit);
     this.smoother.reset();
+    this.drawing.reset();
     Object.assign(this.state, neutralState());
     this.emit({ type: 'playerLost', t });
   }

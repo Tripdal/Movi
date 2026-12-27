@@ -2,7 +2,7 @@ import { bodyLandmarks, standing, WEBCAM, type BodyPose } from '../src/dev/synth
 import { Calibrator, type BodyProfile } from '../src/tracking/calibration';
 import type { PlayerEvent, PlayerEventType } from '../src/tracking/playerInput';
 import { PlayerTracker } from '../src/tracking/playerTracker';
-import type { PoseFrame, RawLandmark } from '../src/tracking/types';
+import type { FrameExtras, PoseFrame, RawLandmark } from '../src/tracking/types';
 
 /** Repeatable noise, so a failing test fails every time. */
 export function random(seed: number): () => number {
@@ -43,6 +43,8 @@ export interface PlayOptions {
   hideLegs?: boolean;
   extraPeople?: (t: number) => RawLandmark[][];
   hidePlayer?: (t: number) => boolean;
+  extras?: (t: number, landmarks: RawLandmark[]) => FrameExtras | undefined;
+  setup?: (tracker: PlayerTracker) => void;
   onState?: (t: number, tracker: PlayerTracker) => void;
 }
 
@@ -55,7 +57,8 @@ export function makeFrame(pose: BodyPose, t: number, options: PlayOptions, rand:
     if (options.hideLegs && i >= 25) p.visibility = 0.05;
   });
   const poses = options.hidePlayer?.(t / 1000) ? [] : [landmarks];
-  return { t, aspect: WEBCAM.aspect, poses: [...poses, ...(options.extraPeople?.(t / 1000) ?? [])] };
+  const extras = options.extras?.(t / 1000, landmarks);
+  return { t, aspect: WEBCAM.aspect, poses: [...poses, ...(options.extraPeople?.(t / 1000) ?? [])], ...(extras && { extras }) };
 }
 
 export function calibrate(options: PlayOptions = {}): BodyProfile {
@@ -73,6 +76,7 @@ export function calibrate(options: PlayOptions = {}): BodyProfile {
 export function play(seconds: number, motion: Motion, options: PlayOptions = {}) {
   const tracker = new PlayerTracker();
   tracker.setProfile(calibrate(options));
+  options.setup?.(tracker);
   const events: PlayerEvent[] = [];
   tracker.onEvent((event) => events.push(event));
   const rand = random(42);

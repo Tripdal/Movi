@@ -16,12 +16,40 @@ export interface PoseFrame {
   aspect: number;
   /** Up to a few people, 33 landmarks each. */
   poses: RawLandmark[][];
+  /** Found next to the hands of the player, only when a game asks for it. */
+  extras?: FrameExtras;
+}
+
+export type Grip = 'open' | 'closed';
+
+export interface ImagePoint {
+  x: number;
+  y: number;
+}
+
+/** Image coordinates like the landmarks. Left and right are the sides of the player. */
+export interface FrameExtras {
+  grips?: { left?: Grip; right?: Grip };
+  /** A light wand that is switched on. */
+  light?: { side: 'left' | 'right'; at: ImagePoint; colour: string };
+  /** A bright toy sword. */
+  blade?: { side: 'left' | 'right'; hilt: ImagePoint; tip: ImagePoint; hue: number; confidence: number };
+}
+
+/** What a game wants to have looked for besides the body. Each costs a little time per frame. */
+export interface ExtraWishes {
+  grips?: boolean;
+  light?: boolean;
+  /** Hue of the sword in degrees, or true to search for any glowing colour. */
+  blade?: boolean | number;
 }
 
 export interface PoseSource {
   readonly kind: 'camera' | 'recording' | 'simulated';
   /** Called once per processed frame. */
   onFrame: ((frame: PoseFrame) => void) | null;
+  /** Set by the session before each frame. */
+  wishes?: ExtraWishes;
   start(): Promise<void>;
   stop(): void;
 }

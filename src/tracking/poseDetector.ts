@@ -1,4 +1,4 @@
-import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
+import { FilesetResolver, HandLandmarker, PoseLandmarker } from '@mediapipe/tasks-vision';
 import type { ModelName, RawLandmark } from './types';
 
 export interface DetectorOptions {
@@ -13,6 +13,33 @@ export interface PoseDetector {
   /** `everybody` searches the whole picture. Otherwise the person from the last frame is followed, which is much faster. */
   detect(image: ImageBitmap | HTMLVideoElement, t: number, everybody: boolean): RawLandmark[][];
   close(): void;
+}
+
+export interface HandDetector {
+  /** The 21 points of the hand in a square cut-out, or null when there is none. */
+  detect(cut: OffscreenCanvas): { x: number; y: number }[] | null;
+  close(): void;
+}
+
+/** Loaded only when a game wants to know whether a hand is closed. */
+export async function createHandDetector(options: DetectorOptions, inWorker: boolean): Promise<HandDetector> {
+  const fileset = await FilesetResolver.forVisionTasks(`${options.assetBase}wasm`, inWorker);
+  const create = (delegate: 'GPU' | 'CPU') =>
+    HandLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: `${options.assetBase}models/hand_landmarker.task`, delegate },
+      runningMode: 'IMAGE',
+      numHands: 1,
+      minHandDetectionConfidence: 0.35,
+      minHandPresenceConfidence: 0.35,
+    });
+  const hands = await create('GPU').catch(() => create('CPU'));
+  return {
+    detect(cut) {
+      const { landmarks } = hands.detect(cut);
+      return landmarks[0]?.map(({ x, y }) => ({ x, y })) ?? null;
+    },
+    close: () => hands.close(),
+  };
 }
 
 /** Wraps MediaPipe. This is the only file that imports it. Runs in the worker, or on the main thread as fallback. */

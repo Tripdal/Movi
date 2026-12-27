@@ -7,6 +7,7 @@ import type { PlayerEvent } from '../tracking/playerInput';
 import type { TrackingSession } from '../tracking/session';
 import { LM, type PoseFrame } from '../tracking/types';
 import { describe } from './describe';
+import { createDrawingPanel } from './drawingPanel';
 import { evaluate } from './evaluate';
 import { GUIDED_TEST, guidedLabels } from './guidedTest';
 import { parseRecording, Recorder, serialise, type Recording } from './recording';
@@ -71,6 +72,8 @@ export function createDebugOverlay(host: DebugHost): { element: HTMLElement; tog
   const load = el('button', { text: 'Replay a file', onclick: () => file.click() });
   const keys = el('p', { class: 'keys' });
 
+  let session: TrackingSession | null = null;
+  const drawing = createDrawingPanel(() => session?.tracker ?? null);
   const panel = el(
     'aside',
     { class: 'debug-panel', attrs: { hidden: '' } },
@@ -78,6 +81,7 @@ export function createDebugOverlay(host: DebugHost): { element: HTMLElement; tog
     numbers,
     ...[...bars.values()].map((b) => b.row),
     log,
+    drawing.element,
     el('div', { class: 'tools' }, note, guided, free, load, file),
     status,
     report,
@@ -85,7 +89,6 @@ export function createDebugOverlay(host: DebugHost): { element: HTMLElement; tog
   );
   const element = el('div', { class: 'debug' }, panel, prompt);
 
-  let session: TrackingSession | null = null;
   let frame: PoseFrame | null = null;
   let stops: (() => void)[] = [];
   let recorder: Recorder | null = null;
@@ -113,7 +116,11 @@ export function createDebugOverlay(host: DebugHost): { element: HTMLElement; tog
   }
 
   function addEvent(event: PlayerEvent): void {
-    const what = event.type === 'swing' ? `swing ${event.hand} → ${event.direction}` : event.type;
+    if (event.type === 'drawn') drawing.drawn(event.shape, event.confidence, event.line);
+    const what =
+      event.type === 'swing' ? `swing ${event.hand} → ${event.direction}`
+      : event.type === 'drawn' ? `drawn ${event.shape ?? 'nothing known'} ${(event.confidence * 100).toFixed(0)} %`
+      : event.type;
     log.prepend(el('li', { text: `${(event.t / 1000).toFixed(1).padStart(7)}  ${what}` }));
     while (log.children.length > 9) log.lastChild?.remove();
   }
@@ -240,6 +247,7 @@ export function createDebugOverlay(host: DebugHost): { element: HTMLElement; tog
     updateGuided();
     if (panel.hidden) return;
     draw();
+    drawing.update();
     const runner = host.runner();
     const lines: string[] = [];
     if (session) {
@@ -257,6 +265,13 @@ export function createDebugOverlay(host: DebugHost): { element: HTMLElement; tog
         );
       }
       const { state } = session.tracker;
+      const { grips, light, blade } = frame?.extras ?? {};
+      const props = [
+        grips && `hands ${grips.left ?? '?'} / ${grips.right ?? '?'}`,
+        light && `light ${light.side}`,
+        blade && `sword ${blade.side}, hue ${blade.hue.toFixed(0)}, ${(blade.confidence * 100).toFixed(0)} %`,
+      ].filter(Boolean);
+      if (props.length > 0) lines.push(`found     ${props.join(', ')}`);
       lines.push(`steps/s   ${state.cadence.toFixed(1)}   hands up ${state.handsUp ? 'yes' : 'no'}   ${state.tracked ? 'tracked' : 'LOST'}`);
       for (const [name, { fill }] of bars) {
         const value = state[name];
