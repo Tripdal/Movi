@@ -11,6 +11,12 @@ const LIFT_S = 0.32;
 /** Drawn by the keys 1 to 9 and 0. */
 const SHAPES = ['circle', 'zigzag', 'triangle', 'spiral', 'vee', 'caret', 'snake', 'eight', 'square', 'heart'];
 
+const CUTS: Record<'KeyX' | 'KeyV' | 'KeyB', [Vec3, Vec3]> = {
+  KeyX: [{ x: -0.7, y: 0.25, z: 0.6 }, { x: 0.9, y: 0, z: 0.4 }],
+  KeyV: [{ x: 0, y: 0.85, z: 0.3 }, { x: -0.1, y: -0.6, z: 0.5 }],
+  KeyB: [{ x: 0, y: -0.75, z: 0.4 }, { x: -0.1, y: 0.8, z: 0.4 }],
+};
+
 /** Shown in the debug overlay. */
 export const SIMULATED_KEYS: [string, string][] = [
   ['← →', 'step'],
@@ -20,7 +26,8 @@ export const SIMULATED_KEYS: [string, string][] = [
   ['R', 'run (Shift: fast)'],
   ['U', 'hands up'],
   ['F', 'push'],
-  ['X / C', 'swing right / left'],
+  ['X / C', 'swing with the right / left hand'],
+  ['V / B', 'swing down / up'],
   ['Mouse', 'right hand, button: closed hand and light on'],
   ['1 to 0', 'draw a shape'],
   ['L', 'leave the picture'],
@@ -34,6 +41,8 @@ export class SimulatedBody {
   private runPhase = 0;
   private pushTime = 0;
   private slash = { left: Infinity, right: Infinity };
+  /** Where a swing of the right hand begins and ends. */
+  private cut: [Vec3, Vec3] = CUTS.KeyX;
   private drawing: { stroke: DrawnStroke; t: number } | null = null;
   /** The hand is closed and the wand is lit. */
   private pen = false;
@@ -45,7 +54,10 @@ export class SimulatedBody {
     if (this.keys.has(code)) return;
     this.keys.add(code);
     if (code === 'Space' && this.pose.lift === 0) this.liftSpeed = Math.sqrt(2 * GRAVITY * 0.5 * T);
-    if (code === 'KeyX') this.slash.right = 0;
+    if (code === 'KeyX' || code === 'KeyV' || code === 'KeyB') {
+      this.slash.right = 0;
+      this.cut = CUTS[code];
+    }
     if (code === 'KeyC') this.slash.left = 0;
     if (code === 'KeyF') this.pushTime = 0;
     const digit = /^Digit(\d)$/.exec(code)?.[1];
@@ -147,7 +159,9 @@ export class SimulatedBody {
       target = this.pushTime < 0.2 ? ARMS.chest(side) : ARMS.forward(side);
       tau = 0.06;
     } else if (slash < 0.5) {
-      target = slash < 0.22 ? { x: side * -0.7, y: 0.25, z: 0.6 } : { x: side * 0.9, y: 0, z: 0.4 };
+      const [from, to] = side === 1 ? this.cut : CUTS.KeyX;
+      const goal = slash < 0.22 ? from : to;
+      target = { ...goal, x: goal.x * side };
       tau = 0.05;
     } else if (side === 1 && this.pointer) {
       target = { x: this.pointer.x - 0.36, y: this.pointer.y, z: 0.4 };

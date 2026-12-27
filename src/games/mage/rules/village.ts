@@ -1,3 +1,5 @@
+import { STARTER, type SpellId } from './spells';
+
 /** What stands in the village. Lives in the storage of the browser. */
 export interface VillageState {
   /** Finished pieces, for example `houseA-roofL`. */
@@ -36,3 +38,8 @@ export function place(v: VillageState): VillageState {
   const next = nextPiece(v);
   return next ? { ...v, pieces: v.pieces - 1, built: [...v.built, `${next.building}-${next.piece}`] } : v;
 }
+
+/** A finished house brings its people back, and they know spells of their own. */
+const PAGES: Record<string, SpellId[]> = { houseA: ['ice', 'slow', 'heart'], houseB: ['vines', 'wall'] };
+
+export const spellbook = (v: VillageState): SpellId[] => [...STARTER, ...BUILDINGS.flatMap(({ id }) => (isBuilt(v, id) ? PAGES[id]! : []))];

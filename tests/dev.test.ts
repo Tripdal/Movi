@@ -126,6 +126,9 @@ describe('simulated input', () => {
     expect(press('KeyE', 1).map((e) => e.type)).toEqual(['dodgeRight']);
   });
   test('X swings the right hand', () => expect(press('KeyX', 0.1)[0]).toMatchObject({ type: 'swing', hand: 'right' }));
+  test.each([['KeyV', 'down'], ['KeyB', 'up']])('%s swings %s', (key, direction) => {
+    expect(press(key, 0.1)).toContainEqual(expect.objectContaining({ type: 'swing', hand: 'right', direction }));
+  });
   test('R runs', () => {
     const body = new SimulatedBody();
     const tracker = new PlayerTracker();

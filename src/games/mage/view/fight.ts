@@ -1,15 +1,15 @@
-import { CylinderGeometry, Group, Mesh, MeshBasicMaterial, Sprite, SpriteMaterial, Vector3, type Camera, type Scene } from 'three';
+import { AdditiveBlending, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Sprite, SpriteMaterial, Vector3, type Camera, type Object3D, type Scene } from 'three';
 import { scorch, target, type Energy } from '../../../engine/fx/energy';
 import type { Particles } from '../../../engine/fx/particles';
 import { Ribbon } from '../../../engine/fx/ribbon';
 import type { Hero } from '../../../engine/hero/hero';
 import { damp } from '../../../engine/stage';
 import type { Attack, Battle, BattleEvent, Enemy } from '../rules/battle';
-import { SPELLS } from '../rules/spells';
 import type { Gloomling, Nursery } from './gloomling';
 import { medal } from './glyphs';
 import type { Hud } from './hud';
 import type { Sounds } from './sounds';
+import type { Armoury } from './armoury';
 import type { SpellShow } from './spellShow';
 import { groundY } from './world';
 
@@ -29,6 +29,7 @@ export interface FightParts {
   particles: Particles;
   sounds: Sounds;
   hud: Hud;
+  armoury: Armoury;
 }
 
 /** Paints one battle: who hops where, what flies, and what the hero feels. */
@@ -39,12 +40,14 @@ export class Fight {
   private readonly wave = new Ribbon('#c07dff', 0.24, 0.2);
   private readonly shot = new Group();
   private stains: { mesh: Energy; left: number }[] = [];
+  private readonly beam: Mesh<CylinderGeometry, MeshBasicMaterial>;
+  private readonly cover: Object3D | null;
   /** The friend that is left when the boss has given up. */
   friend: Gloomling | null = null;
   /** Show the shape above an enemy after this many seconds. */
   signAfter = 0.6;
 
-  constructor(private readonly parts: FightParts, readonly battle: Battle, private readonly origin: Vector3) {
+  constructor(private readonly parts: FightParts, readonly battle: Battle, private readonly origin: Vector3, rock: Object3D) {
     const { scene } = parts;
     this.mark.visible = false;
     this.mark.renderOrder = 3;
@@ -52,7 +55,17 @@ export class Fight {
     this.bar = new Mesh(new CylinderGeometry(0.95, 0.95, 0.16, 48, 1, true), new MeshBasicMaterial({ color: '#ff5a36', transparent: true, opacity: 0.7, side: 2, depthWrite: false }));
     this.bar.visible = false;
     this.shot.visible = false;
-    scene.add(this.mark, this.bar, this.wave.mesh, this.shot);
+    // The look of a creature: a cone of pale light.
+    const cone = new CylinderGeometry(0.12, 1.5, 1, 24, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2);
+    this.beam = new Mesh(cone, new MeshBasicMaterial({ color: '#e6ff7a', transparent: true, opacity: 0, side: 2, depthWrite: false, blending: AdditiveBlending, fog: false }));
+    this.beam.visible = false;
+    this.cover = battle.style === 'shadow' ? rock.clone() : null;
+    if (this.cover) {
+      this.cover.position.set(origin.x, origin.y - 0.06, origin.z - 0.95);
+      this.cover.scale.set(1.15, 1.25, 0.8);
+      scene.add(this.cover);
+    }
+    scene.add(this.beam, this.mark, this.bar, this.wave.mesh, this.shot);
   }
 
   /** Where an enemy stands in the world. */
@@ -73,7 +86,7 @@ export class Fight {
       case 'arrive': {
         const { enemy } = event;
         const body = nursery.make(enemy.kind);
-        const sign = new Sprite(new SpriteMaterial({ map: medal(SPELLS[enemy.fears]), depthTest: false, transparent: true, opacity: 0, fog: false }));
+        const sign = new Sprite(new SpriteMaterial({ map: medal(enemy.fears), depthTest: false, transparent: true, opacity: 0, fog: false }));
         sign.renderOrder = 20;
         scene.add(body.root, sign);
         this.actors.set(enemy.id, { enemy, body, sign, seen: 0 });
@@ -116,19 +129,23 @@ export class Fight {
         sounds.warn(attack.answer);
         sounds.voice(attack.from.kind, 'attack');
         const at = new Vector3(this.origin.x + attack.x, ground + 0.05, this.origin.z);
-        const low = attack.answer === 'aside';
+        const low = attack.answer !== 'duck';
         this.mark.visible = low;
-        this.bar.visible = !low;
+        this.bar.visible = !low && attack.kind !== 'gaze';
         this.mark.position.copy(at);
         this.mark.scale.setScalar(attack.kind === 'splash' ? 0.85 : 0.62);
-        if (attack.kind !== 'swoop' && attack.kind !== 'sweep') this.load(attack);
+        if (attack.kind !== 'swoop' && attack.kind !== 'sweep' && attack.kind !== 'gaze') this.load(attack);
         break;
       }
       case 'avoided':
-        this.land(event.attack, event.by === 'shield' ? heroAt : null);
+        this.land(event.attack, event.by === 'shield' || event.by === 'blade' ? heroAt : null);
         if (event.by === 'shield') {
           show.shieldHit();
           sounds.blocked();
+        } else if (event.by === 'blade') {
+          sounds.clang();
+          show.impact(this.parts.armoury.tip(), null, true, ground);
+          hero.show('grin', 1);
         } else {
           sounds.whoosh();
           hero.show('grin', 1.2);
@@ -145,8 +162,23 @@ export class Fight {
         show.shake = 0.8;
         this.endAttack();
         break;
+      case 'wave':
+        show.wave(heroAt, this.colour, ground);
+        sounds.wave();
+        break;
+      case 'throw':
+      case 'bounce':
+        show.dagger(this.parts.armoury.spare(), this.from(), this.aim(event.enemy), 0.32, event.type === 'bounce');
+        sounds.dagger();
+        if (event.type === 'bounce') this.actors.get(event.enemy.id)?.body.say('laugh', 1.2);
+        break;
     }
   }
+
+  /** Colour of the magic sword. */
+  colour = '#ffb347';
+  /** Where daggers start. The game says which hand throws. */
+  from: () => Vector3 = () => this.origin;
 
   private load(attack: Attack): void {
     this.shot.clear();
@@ -163,7 +195,7 @@ export class Fight {
   }
 
   private endAttack(): void {
-    this.mark.visible = this.bar.visible = this.shot.visible = false;
+    this.mark.visible = this.bar.visible = this.shot.visible = this.beam.visible = false;
     this.wave.clear();
     this.parts.hud.warn(null);
   }
@@ -186,7 +218,9 @@ export class Fight {
     this.stains.push({ mesh: stain, left: 4 });
   }
 
-  update(dt: number, heroAt: Vector3): void {
+  update(real: number, heroAt: Vector3): void {
+    // Slow time is for everybody except the hero.
+    const dt = this.battle.slow > 0 ? real * 0.4 : real;
     const { camera, hud } = this.parts;
     const { battle } = this;
     const { attack } = battle;
@@ -207,9 +241,12 @@ export class Fight {
       const p = body.root.position;
       const speed = mine?.kind === 'swoop' ? 22 : 7;
       p.set(damp(p.x || at.x, at.x, speed, dt), at.y, p.z === 0 ? at.z : damp(p.z, at.z, speed, dt));
-      body.root.rotation.y = Math.atan2(heroAt.x - p.x, heroAt.z - p.z) * 0.7;
+      // Whoever is sneaked up on looks the other way, most of the time.
+      const away = battle.style === 'shadow' && arriving === 0 && !mine && !(attack?.kind === 'gaze' && attack.left < attack.total * 0.75);
+      const wanted = away ? Math.PI * 0.86 * (p.x >= heroAt.x ? 1 : -1) : Math.atan2(heroAt.x - p.x, heroAt.z - p.z) * 0.7;
+      body.root.rotation.y = damp(body.root.rotation.y, wanted, 9, dt);
       body.update(dt, { arriving, windUp: mine && done < 0.9 ? done : 0, dizzy: enemy.dizzy > 0 });
-      this.sign(enemy, body, sign, dt);
+      this.sign(enemy, body, sign, dt, !battle.watched);
     }
     this.friend?.update(dt, { arriving: 0.5 + 0.5 * Math.sin(performance.now() / 260), windUp: 0, dizzy: false });
     if (this.friend) {
@@ -226,7 +263,7 @@ export class Fight {
     if (attack) {
       const left = Math.max(0, attack.left / attack.total);
       u['power']!.value = 1 - left;
-      hud.warn(attack.answer === 'duck' ? 'duckStart' : heroAt.x > this.origin.x + 0.15 ? 'dodgeLeft' : 'dodgeRight', left);
+      hud.warn(attack.answer === 'duck' ? 'duckStart' : attack.answer === 'block' ? 'block' : heroAt.x > this.origin.x + 0.15 ? 'dodgeLeft' : 'dodgeRight', left);
       this.bar.position.set(heroAt.x, this.origin.y + 1.02 + left * 0.35, heroAt.z);
       this.bar.material.opacity = 0.25 + 0.4 * (1 - left) + 0.12 * Math.sin(attack.left * 9);
     }
@@ -239,15 +276,15 @@ export class Fight {
     this.stains = this.stains.filter((s) => s.left > 0);
   }
 
-  private sign(enemy: Enemy, body: Gloomling, sign: Sprite, dt: number): void {
+  private sign(enemy: Enemy, body: Gloomling, sign: Sprite, dt: number, useful: boolean): void {
     const actor = this.actors.get(enemy.id)!;
     actor.seen += dt;
-    const map = medal(SPELLS[enemy.fears]);
+    const map = medal(enemy.fears);
     if (sign.material.map !== map) {
       sign.material.map = map;
       actor.seen = 0;
     }
-    const shown = actor.seen > this.signAfter && enemy.arriving === 0 && enemy.dizzy === 0;
+    const shown = useful && actor.seen > this.signAfter && enemy.arriving === 0 && enemy.dizzy === 0;
     sign.material.opacity = damp(sign.material.opacity, shown ? 1 : 0, 9, dt);
     const boss = enemy.kind === 'boss';
     const size = (boss ? 1.25 : 0.62) * (0.85 + 0.15 * sign.material.opacity + 0.03 * Math.sin(actor.seen * 3));
@@ -265,6 +302,16 @@ export class Fight {
     // The last part of the time belongs to the flight. Before that, the creature gets ready.
     const k = (done - 0.5) / 0.5;
     if (attack.kind === 'swoop') return;
+    if (attack.kind === 'gaze') {
+      const { beam } = this;
+      beam.visible = true;
+      beam.position.copy(from);
+      const goal = new Vector3(heroAt.x + Math.sin(done * 9) * 0.5 * (1 - done), this.origin.y + 1.1, heroAt.z);
+      beam.lookAt(goal);
+      beam.scale.set(1, 1, from.distanceTo(goal) + 1);
+      beam.material.opacity = 0.2 * Math.max(0, Math.min(1, (done - 0.3) * 4));
+      return;
+    }
     if (attack.kind === 'sweep') {
       if (k < 0) return;
       const z = from.z + (heroAt.z + 0.6 - from.z) * Math.min(1.1, k);
@@ -297,7 +344,8 @@ export class Fight {
   dispose(): void {
     const { scene } = this.parts;
     this.endAttack();
-    scene.remove(this.mark, this.bar, this.wave.mesh, this.shot, ...this.stains.map((s) => s.mesh));
+    if (this.cover) scene.remove(this.cover);
+    scene.remove(this.beam, this.mark, this.bar, this.wave.mesh, this.shot, ...this.stains.map((s) => s.mesh));
     for (const { body, sign } of this.actors.values()) scene.remove(body.root, sign);
     if (this.friend) scene.remove(this.friend.root);
   }

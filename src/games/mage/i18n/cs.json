@@ -15,10 +15,20 @@
   "who": "Kdo jsi dneska?",
   "mage": "Mág",
   "quest": "Do lesa!",
-  "stay": "Zůstat ve vesnici",
   "boss": "Starý Bručoun nechce vrátit střechu!",
   "friend": "Všechno vrací!",
   "won": "Paráda!",
   "done": "Dům je hotový!",
-  "home": "Zpátky do vesnice"
+  "sword": "Meč",
+  "shadow": "Stín",
+  "book": "Kterých pět kouzel?",
+  "ready": "Hotovo!",
+  "block": "Meč nahoru!",
+  "swing": "Máchni rukou!",
+  "cut.across": "Sekni do strany!",
+  "cut.down": "Sekni dolů!",
+  "cut.up": "Sekni nahoru!",
+  "throw": "Házej, když se nedívají!",
+  "hide": "Schovej se!",
+  "glowing": "Meč je plný světla. Máchni!"
 }

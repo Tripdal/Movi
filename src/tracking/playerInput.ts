@@ -2,6 +2,7 @@
 
 import type { DrawingInput } from './drawing/airDrawing';
 import type { Point } from './drawing/recogniser';
+import type { SwordInput } from './airSword';
 
 export type Side = 'left' | 'right';
 export type SwingDirection = 'left' | 'right' | 'up' | 'down';
@@ -80,6 +81,7 @@ export type PlayerEventType = PlayerEvent['type'];
 export interface PlayerInput {
   readonly state: Readonly<PlayerState>;
   readonly drawing: DrawingInput;
+  readonly sword: SwordInput;
   /** Listen to every event. Returns a function that stops listening. */
   onEvent(listener: (event: PlayerEvent) => void): () => void;
 }

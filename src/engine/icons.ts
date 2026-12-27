@@ -28,6 +28,12 @@ export const GESTURE_ICONS = {
   dodgeRight: svg(
     `${head(35, 14)}<path d="M31 25l-5 15M31 26l11 7M30 27l-12 4M26 40l9 17M26 40l-9 17"/>${motion('M47 14h12M54 8l6 6-6 6')}`,
   ),
+  block: svg(
+    `${head(24, 14)}<path d="M24 25v16M24 27l-9 11M24 27l15 3M24 41l-7 16M24 41l7 16"/><path d="M40 8v36" stroke-width="7"/>${motion('M58 20l-8 5M60 32H50M58 44l-8-5')}`,
+  ),
+  throw: svg(
+    `${head(22, 14)}<path d="M23 25v16M23 27l-11 9M23 27l14-9M23 41l-8 16M23 41l9 15"/><path d="M44 20l16-5-9 13z" fill="currentColor" stroke-width="3"/>${motion('M40 30l6 4M37 37l5 5')}`,
+  ),
   handsUp: svg(`${head(32, 21)}<path d="M32 33v11M32 34L18 9M32 34L46 9M32 44l-6 15M32 44l6 15"/>`),
   push: svg(
     `${head(21, 12)}<path d="M20 23l1 17M21 26h21M21 31l20 1M21 40l-8 17M21 40l8 17"/>${motion('M50 20c4 5 4 14 0 19M57 15c6 8 6 21 0 29')}`,

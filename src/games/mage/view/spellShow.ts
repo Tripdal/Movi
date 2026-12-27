@@ -26,9 +26,27 @@ export class SpellShow {
   private readonly dome: Energy;
   private readonly glow = new PointLight('#ffffff', 0, 9, 1.6);
   private glowPower = 0;
+  private readonly tails = new Set<Ribbon>();
+  private readonly at = new Vector3();
   private readonly domeAt = { on: 0, hit: 0 };
 
-  constructor(private readonly scene: Scene, private readonly particles: Particles, private readonly calm: boolean) {
+  /** Standing stones for the wall. They wait under the road. */
+  private readonly stones: Object3D[];
+  private stoneFor = 0;
+  private stoneUp = 0;
+  private slowFor = 0;
+  private readonly vine = Array.from({ length: 4 }, () => new Ribbon('#8fdc4f', 0.07, 0.4));
+
+  constructor(private readonly scene: Scene, private readonly particles: Particles, private readonly calm: boolean, stone: Object3D) {
+    this.stones = [-0.78, 0, 0.78].map((x, i) => {
+      const s = stone.clone();
+      s.scale.set(0.5, 1.05 + (i % 2) * 0.22, 0.42);
+      s.rotation.y = i * 2.1;
+      s.userData['x'] = x;
+      s.visible = false;
+      return s;
+    });
+    scene.add(...this.stones, ...this.vine.map((v) => v.mesh));
     this.dome = bubble(1, '#ffcf5a', '#fff0b8');
     this.dome.visible = false;
     scene.add(this.dome, this.glow, ...this.bolts.map((b) => b.mesh), ...this.gusts.map((g) => g.mesh));
@@ -94,6 +112,26 @@ export class SpellShow {
       case 'wind':
         for (const to of ends) this.wind(from, to, spell);
         break;
+      case 'ice':
+        for (const to of ends) this.ice(from, to, spell);
+        break;
+      case 'vines':
+        for (const to of ends) this.vines(to, spell, ground);
+        break;
+      case 'slow':
+        this.slowFor = spell.slows!;
+        for (let i = 0; i < 3; i++) this.run(0.01 + i * 0.35, () => undefined, () => this.ring(new Vector3(from.x, ground, from.z - 1), spell.colour, spell.spark, 7, 1.8));
+        break;
+      case 'heart':
+        particles.burst({ at: new Vector3(from.x, ground + 0.5, from.z), count: 40, colour: ['#ffe08a', '#ff9aa8', '#ffd9dd'], speed: 1.1, push: new Vector3(0, 0.9, 0), size: 0.14, life: 2.2, spread: 0.6, swirl: 5, drag: 1 });
+        particles.burst({ at: from, count: 12, sprite: 'petal', light: false, colour: ['#ff9aa8', '#ffc7ce'], speed: 1.6, size: 0.15, life: 1.6, gravity: 0.7, spin: 3 });
+        this.ring(new Vector3(from.x, ground, from.z), spell.colour, spell.spark, 1.8, 0.9);
+        break;
+      case 'wall':
+        this.stoneFor = spell.guards!;
+        this.shake = Math.max(this.shake, 0.6);
+        for (const { userData } of this.stones) particles.burst({ at: new Vector3(this.at.x + (userData['x'] as number), ground + 0.1, this.at.z - 1), count: 9, sprite: 'dust', light: false, colour: '#cdbb98', speed: 1.5, push: new Vector3(0, 0.8, 0), size: 0.5, grow: 2.2, life: 0.9, drag: 2.5, alpha: 0.6 });
+        break;
     }
   }
 
@@ -152,6 +190,79 @@ export class SpellShow {
     });
   }
 
+  private ice(from: Vector3, to: Vector3, spell: Spell): void {
+    const shard = orb(0.12, spell.colour, '#ffffff');
+    shard.scale.set(0.7, 0.7, 2.4);
+    const side = new Vector3(to.z - from.z, 0, from.x - to.x).normalize();
+    this.addFor(spell.flight, shard, (k) => {
+      const at = between(from, to, k).addScaledVector(side, Math.sin(k * Math.PI) * 0.5);
+      shard.lookAt(to);
+      shard.position.copy(at);
+      this.light(at, spell.colour, 14);
+      this.particles.burst({ at, count: 3, sprite: 'star', colour: [spell.colour, spell.spark], speed: 0.5, size: 0.17, life: 0.55, gravity: 1.2, spin: 4 });
+      this.particles.burst({ at, count: 1, sprite: 'smoke', colour: '#bfeaff', speed: 0.3, size: 0.3, grow: 2, life: 0.5, alpha: 0.2 });
+    });
+    this.run(spell.flight, () => undefined, () => {
+      this.particles.burst({ at: to, count: 24, sprite: 'star', colour: [spell.colour, '#ffffff'], speed: 2.8, size: 0.26, life: 0.9, gravity: 5, spin: 5, drag: 1 });
+      this.particles.burst({ at: to, count: 8, sprite: 'smoke', colour: '#bfeaff', speed: 1, size: 0.7, grow: 1.8, life: 0.8, alpha: 0.25, drag: 2 });
+    });
+  }
+
+  /** Green shoots grow out of the road and wind around the creature. */
+  private vines(to: Vector3, spell: Spell, ground: number): void {
+    this.run(spell.flight + 0.35, (k) => {
+      this.vine.forEach((v, i) => {
+        const grown = Math.min(1, k * 1.35);
+        v.set(Array.from({ length: 22 }, (_, j) => {
+          const h = (j / 21) * grown;
+          const a = h * 7 + (i * Math.PI) / 2 + k;
+          const r = 0.75 * (1 - h * 0.55);
+          return new Vector3(to.x + Math.cos(a) * r, ground + h * (to.y - ground + 0.75), to.z + Math.sin(a) * r);
+        }));
+      });
+      const a = Math.random() * 6.3;
+      this.particles.burst({ at: new Vector3(to.x + Math.cos(a) * 0.6, ground + Math.random() * 1.2, to.z + Math.sin(a) * 0.6), count: 2, sprite: 'leaf', light: false, colour: ['#8fdc4f', '#5fa53a', '#c9ef8a'], speed: 0.8, size: 0.17, life: 0.8, gravity: 1.5, spin: 4 });
+    }, () => this.vine.forEach((v) => v.clear()));
+  }
+
+  /** A dagger of shadow: `thing` flies, a violet ribbon follows. */
+  dagger(thing: Object3D, from: Vector3, to: Vector3, seconds: number, bounce: boolean): void {
+    const tail = new Ribbon('#9d7bff', 0.09, 0.22);
+    this.scene.add(thing, tail.mesh);
+    this.tails.add(tail);
+    this.run(seconds, (k) => {
+      thing.position.lerpVectors(from, to, k).y += Math.sin(k * Math.PI) * 0.18;
+      thing.lookAt(to);
+      thing.rotateX(Math.PI / 2);
+      thing.rotateZ(k * 14);
+      tail.add(thing.position);
+      this.particles.burst({ at: thing.position, count: 1, sprite: 'smoke', light: false, colour: ['#3a2a5c', '#6a4bb0'], speed: 0.2, size: 0.22, grow: 1.6, life: 0.4, alpha: 0.5 });
+    }, () => {
+      if (bounce) this.toss(thing, new Vector3((Math.random() - 0.5) * 3, 3.5, 2.5), from.y - 1);
+      else this.scene.remove(thing);
+      this.run(0.25, () => undefined, () => {
+        this.scene.remove(tail.mesh);
+        this.tails.delete(tail);
+      });
+    });
+  }
+
+  /** The light of a full sword rolls over the road. */
+  wave(from: Vector3, colour: string, ground: number): void {
+    this.shake = 1;
+    this.light(from, colour, 50);
+    const at = new Vector3(from.x, ground, from.z);
+    this.ring(at, colour, '#ffffff', 6.5, 0.7);
+    this.ring(at, '#ffffff', colour, 4, 0.5);
+    this.run(0.45, (k) => {
+      for (let i = 0; i < 7; i++) {
+        const a = -Math.PI * (0.15 + 0.7 * (i / 6));
+        const p = new Vector3(at.x + Math.cos(a) * k * 5.5, ground + 0.3, at.z + Math.sin(a) * k * 5.5);
+        this.particles.burst({ at: p, count: 2, sprite: 'flame', colour: [colour, '#fff3d0'], speed: 0.6, push: new Vector3(0, 1.6, 0), size: 0.45, grow: 0.2, life: 0.4 });
+      }
+    });
+  }
+
   private meteor(targets: Vector3[], spell: Spell, ground: number): void {
     const middle = targets.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(targets.length).setY(ground);
     const from = middle.clone().add(new Vector3(4.5, 9.5, -5));
@@ -202,6 +313,7 @@ export class SpellShow {
 
   shieldHit(): void {
     this.domeAt.hit = 1;
+    if (this.stoneFor > 0) this.particles.burst({ at: this.at.clone().add(new Vector3(0, 0.6, -1.2)), count: 16, sprite: 'dust', light: false, colour: ['#cdbb98', '#9a8f86'], speed: 2, size: 0.35, grow: 2, life: 0.7, drag: 2 });
     this.shake = Math.max(this.shake, 0.3);
   }
 
@@ -234,16 +346,28 @@ export class SpellShow {
     const over = this.running.filter((r) => r.t >= r.life);
     this.running.splice(0, Infinity, ...this.running.filter((r) => r.t < r.life));
     for (const r of over) r.end?.();
-    for (const ribbon of [...this.bolts, ...this.gusts]) ribbon.update(dt, camera);
+    for (const ribbon of [...this.bolts, ...this.gusts, ...this.vine, ...this.tails]) ribbon.update(dt, camera);
     this.shake *= Math.exp(-6 * dt);
     this.glowPower *= Math.exp(-7 * dt);
     this.glow.intensity = this.glowPower;
+
+    this.at.copy(hero);
+    this.stoneFor = Math.max(0, this.stoneFor - dt);
+    this.stoneUp += ((this.stoneFor > 0 ? 1 : 0) - this.stoneUp) * (1 - Math.exp(-(this.stoneFor > 0 ? 13 : 4) * dt));
+    for (const s of this.stones) {
+      s.visible = this.stoneUp > 0.02;
+      s.position.set(hero.x + (s.userData['x'] as number), hero.y - 0.95 * (1 - this.stoneUp) + this.domeAt.hit * 0.04, hero.z - 1.05 - Math.abs(s.userData['x'] as number) * -0.35);
+    }
+    this.slowFor = Math.max(0, this.slowFor - dt);
+    if (this.slowFor > 0 && Math.random() < dt * 40) {
+      this.particles.burst({ at: new Vector3(hero.x + (Math.random() - 0.5) * 7, hero.y + Math.random() * 2.4, hero.z - 1 - Math.random() * 5), count: 1, sprite: 'ring', colour: ['#8f9bff', '#dfe3ff'], speed: 0.05, size: 0.16, grow: 2.2, life: 1.6, alpha: 0.6 });
+    }
 
     const { dome, domeAt } = this;
     domeAt.on = Math.max(0, domeAt.on - dt);
     domeAt.hit *= Math.exp(-6 * dt);
     const u = dome.material.uniforms;
-    const shown = Math.min(1, domeAt.on * 3) + domeAt.hit * 0.8;
+    const shown = Math.min(1, domeAt.on * 3) + (this.stoneFor > 0 ? 0 : domeAt.hit * 0.8);
     u['power']!.value += (shown - (u['power']!.value as number)) * (1 - Math.exp(-14 * dt));
     u['time']!.value += dt;
     dome.visible = (u['power']!.value as number) > 0.02;

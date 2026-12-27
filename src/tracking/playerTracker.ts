@@ -1,3 +1,4 @@
+import { AirSword } from './airSword';
 import { ArmGestures } from './armGestures';
 import { AirDrawing } from './drawing/airDrawing';
 import { measure, TORSO_PER_SHOULDER_WIDTH, type BodyPoint } from './body';
@@ -28,6 +29,7 @@ const JOINTS: Record<Exclude<JointName, 'head'>, number> = {
 export class PlayerTracker implements PlayerInput {
   readonly state: PlayerState = neutralState();
   readonly drawing = new AirDrawing();
+  readonly sword = new AirSword();
   private listeners = new Set<(event: PlayerEvent) => void>();
   private profile: BodyProfile | null = null;
   private lock: PlayerLock | null = null;
@@ -44,7 +46,7 @@ export class PlayerTracker implements PlayerInput {
   /** What the camera should look for besides the body, following what the game has switched on. */
   get wishes(): ExtraWishes {
     const { enabled, strategy } = this.drawing;
-    return { grips: enabled && strategy === 'grip', light: enabled && strategy !== 'grip' };
+    return { grips: enabled && strategy === 'grip', light: enabled && strategy !== 'grip', blade: this.sword.wish };
   }
 
   onEvent(listener: (event: PlayerEvent) => void): () => void {
@@ -61,6 +63,7 @@ export class PlayerTracker implements PlayerInput {
     this.body = new BodyGestures();
     this.arms = new ArmGestures();
     this.drawing.reset();
+    this.sword.reset();
     this.lastT = null;
     Object.assign(this.state, neutralState(), { tracked: true });
   }
@@ -106,6 +109,12 @@ export class PlayerTracker implements PlayerInput {
     const place = (p: ImagePoint) => ({ x: ((1 - p.x) * frame.aspect - m.shoulder.x) / unit, y: (m.shoulder.y - p.y) / unit });
     const light = frame.extras?.light;
     this.drawing.update(this.state.hands, frame.extras, light ? { ...place(light.at), side: light.side } : null, t, dt, this.emit);
+    if (this.sword.enabled) {
+      const elbow = (i: number) => ({ x: (points[i]!.x - m.shoulder.x) / unit, y: (m.shoulder.y - points[i]!.y) / unit });
+      const seen = frame.extras?.blade;
+      const blade = seen ? { ...seen, hilt: place(seen.hilt), tip: place(seen.tip) } : null;
+      this.sword.update(this.state.hands, { left: elbow(LM.leftElbow), right: elbow(LM.rightElbow) }, blade, dt);
+    }
     this.updateJoints(points, this.neutral);
     this.neutral.update(m, this.body.verticalSpeed, this.body.isAirborne, dt);
   }
@@ -123,6 +132,7 @@ export class PlayerTracker implements PlayerInput {
     this.body.release(t / 1000, this.emit);
     this.smoother.reset();
     this.drawing.reset();
+    this.sword.reset();
     Object.assign(this.state, neutralState());
     this.emit({ type: 'playerLost', t });
   }

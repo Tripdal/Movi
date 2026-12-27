@@ -8,20 +8,20 @@ import { HandCursor, handOnScreen } from '../../engine/handCursor';
 import { Hero } from '../../engine/hero/hero';
 import { Kindness } from '../../engine/kindness';
 import { characterLook } from '../../engine/look';
-import { mergeStill } from '../../engine/merge';
 import { Music } from '../../engine/music';
 import { until, wait, type Script } from '../../engine/script';
 import { damp, Stage } from '../../engine/stage';
 import { browserStorage, createStore } from '../../engine/storage';
-import { shapeLine, type Side } from '../../tracking/api';
+import { shapeLine, type Side, type SwingDirection } from '../../tracking/api';
 import { Battle, STEP, type BodyNow } from './rules/battle';
-import { QUEST, SPELLS, spellOf, STARTER, type Spell, type SpellId } from './rules/spells';
-import { isBuilt, nextPiece, pay, place, type VillageState } from './rules/village';
+import { QUEST, SPELLS, spellOf, STARTER, type Answer, type Cut, type Spell, type SpellId, type Style } from './rules/spells';
+import { isBuilt, nextPiece, pay, place, spellbook, type VillageState } from './rules/village';
+import { Armoury } from './view/armoury';
 import { Carry } from './view/builder';
 import { Fight } from './view/fight';
 import { Nursery } from './view/gloomling';
 import { Hud } from './view/hud';
-import { PICTURES } from './view/glyphs';
+import { STYLE_PICTURES } from './view/glyphs';
 import { QUEST_SONG, Sounds, VILLAGE_SONG } from './view/sounds';
 import { SpellShow } from './view/spellShow';
 import { groundY, roadX, SITES, World } from './view/world';
@@ -35,6 +35,7 @@ interface Save extends VillageState {
   learned: boolean;
   /** The stop where the last quest ended, so a break costs nothing. */
   stop: number;
+  equipped: SpellId[];
 }
 
 /** Where the camera stands, seen from the hero, and where it looks. */
@@ -51,7 +52,7 @@ const FIGHT: View = { side: 0, up: 2.2, back: 4.5, lookSide: 0, lookUp: 0.5, ahe
 const BOSS: View = { side: 0, up: 1.9, back: 5.4, lookSide: 0, lookUp: 1.25, ahead: 5 };
 
 export const createGame: CreateGame = async ({ container, input, audio, difficulty, calm, voice, quality }) => {
-  const save = createStore<Save>({ key: 'movi.mage', version: 1, storage: browserStorage(), defaults: { built: [], pieces: 0, quests: 0, learned: false, stop: 0 } });
+  const save = createStore<Save>({ key: 'movi.mage', version: 1, storage: browserStorage(), defaults: { built: [], pieces: 0, quests: 0, learned: false, stop: 0, equipped: [...STARTER] } });
   const scene = new Scene();
   const camera = new PerspectiveCamera(38, 16 / 9, 0.1, 400);
   const stage = new Stage(container, scene, camera, new DirectionalLight(), quality, GRADES.evening);
@@ -62,12 +63,12 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
   stage.sun = world.backdrop.sun;
   const hero = new Hero(heroModel, 'away');
   for (const m of hero.materials) characterLook(m);
-  const wand = mergeStill([tools.scene.getObjectByName('wand')!], new Map());
-  hero.grips.right.add(wand);
   scene.add(hero.root);
   const nursery = new Nursery(small, boss);
   const particles = new Particles({ add: (...o: Object3D[]) => scene.add(...o) });
-  const show = new SpellShow(scene, particles, calm);
+  const armoury = new Armoury(scene, tools, hero, particles);
+  const show = new SpellShow(scene, particles, calm, world.nature('rock-b'));
+  const cover = world.nature('rock-c');
   const sounds = new Sounds(audio);
   const music = new Music(audio, VILLAGE_SONG);
   const hud = new Hud(container);
@@ -89,6 +90,9 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
   let t = 0;
   let sparkle = 0;
   let equipped: SpellId[] = [...STARTER];
+  let style: Style = 'mage';
+  /** What to do with a quick swing of the arm. */
+  let onSwing: (direction: SwingDirection, hand: Side, speed: number) => void = () => undefined;
   /** Called with every line the player has drawn. */
   let onSpell: (spell: Spell | null) => void = () => undefined;
   let glyph: { line: Vector3[]; age: number; spell: Spell } | null = null;
@@ -109,18 +113,27 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
     input.drawing.shapes = ids.map((id) => SPELLS[id].shape);
   };
   const drawing = (on: boolean) => {
-    input.drawing.enabled = on;
-    hud.showSpells(on);
+    const drawn = on && style === 'mage';
+    input.drawing.enabled = drawn;
+    input.sword.enabled = style === 'sword';
+    hud.showSpells(drawn);
+    hud.charge(on && style === 'sword' ? 0 : null);
     if (!on) trail.clear();
   };
   const lane = (): number => {
     const { laneX, leanX, tracked } = input.state;
     return tracked ? Math.max(-1.15, Math.min(1.15, laneX + leanX * 0.45)) : 0;
   };
-  const body = (): BodyNow => ({ lane: lane(), crouch: input.state.crouch, lift: input.state.lift });
+  /** The sword or the arm is held up in front of the body. */
+  const guarding = () => {
+    const h = input.state.hands[input.sword.hand];
+    return style === 'sword' && h.visible && h.y > -0.42 && h.y < 0.65 && Math.abs(h.x) < 0.85 && h.speed < 2.6;
+  };
+  const body = (): BodyNow => ({ lane: lane(), crouch: input.state.crouch, lift: input.state.lift, guard: guarding() });
   const anyHand = (above: number) => input.state.tracked && SIDES.some((s) => input.state.hands[s].visible && input.state.hands[s].y > above);
 
   const stopListening = input.onEvent((event) => {
+    if (event.type === 'swing') onSwing(event.direction, event.hand, event.speed);
     if (event.type === 'drawn') {
       const spell = spellOf(event.shape);
       if (spell && equipped.includes(spell.id)) {
@@ -198,14 +211,17 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
   }
 
   function* battle(wave: ConstructorParameters<typeof Battle>[0]['wave'], seed: number): Script<number> {
-    const rules = new Battle({ wave, difficulty, seed, kindness, spells: equipped });
-    const now = new Fight({ scene, camera, hero, nursery, show, particles, sounds, hud }, rules, new Vector3(roadX(-distance), at.y, -distance));
+    const rules = new Battle({ wave, difficulty, seed, kindness, spells: equipped, style });
+    const now = new Fight({ scene, camera, hero, nursery, show, particles, sounds, hud, armoury }, rules, new Vector3(roadX(-distance), at.y, -distance), cover);
+    let thrower: Side = 'right';
+    now.from = () => hero.hands[thrower].clone();
     now.signAfter = difficulty === 'big' ? 5 : 0.6;
     fight = now;
     const isBoss = wave.includes('boss');
     view = isBoss ? BOSS : FIGHT;
     music.drive = isBoss ? 1 : 0.75;
     let splats = 0;
+    let bossLife = 0;
     let idle = 0;
     let wrong = 0;
     const take = (events: ReturnType<Battle['update']>) => {
@@ -217,7 +233,7 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
         else if (e.type === 'splat') {
           splats++;
           earn(-2);
-        } else if (e.type === 'attack') speak(e.attack.answer);
+        } else if (e.type === 'attack') speak(e.attack.kind === 'gaze' ? 'hide' : e.attack.answer);
         else if (e.type === 'resting') sounds.nothing();
       }
     };
@@ -233,6 +249,25 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
       if (cast) launch(spell, cast.targets.map((e) => now.aim(e)));
       take(events);
     };
+    onSwing = (direction, side, speed) => {
+      if (style === 'mage') return;
+      idle = 0;
+      hud.quiet();
+      thrower = side;
+      if (style === 'sword') {
+        sounds.swing(speed);
+        now.colour = input.sword.colour ?? '#ffb347';
+        const before = rules.charge;
+        const events = rules.strike(direction);
+        if (events.some((e) => e.type === 'hit')) sounds.clang();
+        if (before < 1 && rules.charge >= 1) {
+          sounds.charged();
+          hud.tell(text('glowing'), 'swing');
+          idle = -2;
+        }
+        take(events);
+      } else take(rules.throwDagger(lane()));
+    };
     drawing(true);
     const patience = { small: 5, medium: 7, big: 11 }[difficulty];
     while (!rules.won) {
@@ -240,17 +275,19 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
       take(rules.update(dt, body()));
       now.update(dt, at);
       for (const id of equipped) hud.rest(id, rules.rest(id));
-      if (isBoss) hud.bossLife(rules.enemies[0] ? rules.enemies[0].life / ({ small: 4, medium: 6, big: 8 }[difficulty]) : 0);
+      if (isBoss) hud.bossLife(rules.enemies[0] ? rules.enemies[0].life / (bossLife ||= rules.enemies[0].life) : 0);
       // Help comes by itself: first the picture of the shape, large and moving.
       idle += input.drawing.line.length ? 0 : dt;
       wrong -= dt;
       const foe = rules.enemies.find((e) => e.arriving === 0);
       hud.element.dataset['wants'] = foe?.fears ?? '';
+      if (style === 'sword') hud.charge(rules.charge, input.sword.colour ?? undefined);
       if (rules.attack) hud.quiet();
-      else if (foe && (idle > patience || wrong > 0)) hud.teach(foe.fears, text(wrong > 0 ? 'again' : `draw.${foe.fears}`));
-      else if (idle < patience) hud.quiet();
+      else if (foe && (idle > patience || wrong > 0)) help(foe.fears, wrong > 0);
+      else if (idle > 0) hud.quiet();
     }
     onSpell = () => undefined;
+    onSwing = () => undefined;
     hud.element.dataset['wants'] = '';
     hud.quiet();
     hud.bossLife(null);
@@ -262,6 +299,12 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
       now.update(dt, at);
     }
     return splats;
+  }
+
+  function help(answer: Answer, missed: boolean): void {
+    if (answer === 'dagger') hud.tell(text('throw'), 'throw');
+    else if (answer === 'across' || answer === 'down' || answer === 'up') hud.tell(text(difficulty === 'small' ? 'swing' : `cut.${answer satisfies Cut}`), 'swing');
+    else hud.teach(answer, text(missed ? 'again' : `draw.${answer}`));
   }
 
   function endFight(): void {
@@ -331,13 +374,13 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
 
   function* tutorial(): Script {
     drawing(false);
-    wand.visible = false;
+    armoury.show(false);
     hud.tell(text('wake'), 'handsUp');
     speak('wake');
     yield* until(() => anyHand(-0.15), 25);
     hud.quiet();
     // The ember in the wand wakes up.
-    wand.visible = true;
+    armoury.show(true);
     sounds.lift();
     hero.show('joy', 2);
     for (let i = 0; i < 8; i++) {
@@ -357,21 +400,35 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
     save.set({ learned: true });
   }
 
-  function* choose(): Script<string> {
-    let picked = '';
+  /** Mage, sword or shadow, and for the mage which spells come along. */
+  function* choose(): Script {
+    let picked: Style | null = null;
     choosing = true;
-    speak('quest');
-    hud.ask(text('who'), [{ id: 'mage', label: text('mage'), picture: PICTURES.fire, colour: '#ff8a34' }], (id) => (picked = id));
-    yield* until(() => picked !== '');
-    choosing = false;
+    speak('who');
+    const colours: Record<Style, string> = { mage: '#ff8a34', sword: '#ffcf5a', shadow: '#9d7bff' };
+    hud.ask(text('who'), (['mage', 'sword', 'shadow'] as const).map((id) => ({ id, label: text(id), picture: STYLE_PICTURES[id], colour: colours[id] })), (id) => (picked = id as Style));
+    yield* until(() => picked !== null);
+    style = picked!;
+    armoury.hold(style, 'right');
     hud.clearPanel();
-    return picked;
+    const known = spellbook(save.get());
+    if (style === 'mage' && known.length > 5) {
+      let taken: SpellId[] | null = null;
+      yield* wait(0.5);
+      speak('book');
+      hud.book(text('book'), known, save.get().equipped.filter((id) => known.includes(id)), text('ready'), (ids) => (taken = ids));
+      yield* until(() => taken !== null);
+      save.set({ equipped: taken! });
+      hud.clearPanel();
+    }
+    choosing = false;
+    sounds.star();
   }
 
   function* quest(): Script {
     const before = fireflies;
     let splats = 0;
-    equip([...STARTER]);
+    equip(spellbook(save.get()).filter((id) => save.get().equipped.includes(id)));
     drawing(false);
     music.play(QUEST_SONG);
     const first = Math.min(save.get().stop, QUEST.length - 1);
@@ -391,9 +448,9 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
         speak('boss');
       }
       view = last ? BOSS : FIGHT;
-      if (stop.teaches && (save.get().quests < 2 || difficulty === 'small')) yield* teach(stop.teaches);
+      if (style === 'mage' && stop.teaches && equipped.includes(stop.teaches) && (save.get().quests < 2 || difficulty === 'small')) yield* teach(stop.teaches);
       if (last) window.setTimeout(() => sounds.bell(), 500);
-      splats += yield* battle(stop.wave, 100 * save.get().quests + i);
+      splats += yield* battle(style === 'sword' && !last ? [...stop.wave, ...stop.wave] : stop.wave, 100 * save.get().quests + i);
       if (last) {
         sounds.bell();
         sounds.fanfare();
@@ -471,6 +528,10 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
     hero.root.position.copy(at);
     hero.root.rotation.y = Math.PI + (walking > 0.05 ? Math.atan2(roadX(z) - roadX(z - 1), 1) : 0);
     hero.update(dt, input.state, { run: walking, sideStep: null });
+    armoury.update(dt, input, fight?.battle.charge ?? 0, camera);
+    if (style === 'shadow' && Math.random() < dt * (8 + input.state.crouch * 40)) {
+      particles.burst({ at: at.clone().add(new Vector3((Math.random() - 0.5) * 0.5, 0.15 + Math.random() * 0.5, 0.1)), count: 1, sprite: 'smoke', light: false, colour: ['#3a2a5c', '#5a3f9c'], speed: 0.2, push: new Vector3(0, 0.35, 0.1), size: 0.35, grow: 1.8, life: 0.9, alpha: 0.45, spin: 0.6 });
+    }
 
     const { line, hand } = input.drawing;
     if (input.drawing.enabled) {
@@ -504,7 +565,7 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
       }
     }
     perfect.update(dt, camera);
-    if (wand.visible && Math.random() < dt * 9) particles.burst({ at: hero.hands.right.clone().add(new Vector3(0, 0.1, -0.05)), count: 1, colour: ['#ffb45e', '#ffd98a'], speed: 0.15, push: new Vector3(0, 0.4, 0), size: 0.07, life: 0.7 });
+    if (style === 'mage' && Math.random() < dt * 9) particles.burst({ at: hero.hands.right.clone().add(new Vector3(0, 0.1, -0.05)), count: 1, colour: ['#ffb45e', '#ffd98a'], speed: 0.15, push: new Vector3(0, 0.4, 0), size: 0.07, life: 0.7 });
     if (carry?.lit) particles.burst({ at: carry.light, count: 1, colour: '#ffe9b8', speed: 0.2, size: 0.3, grow: 0.3, life: 0.25, alpha: 0.6 });
 
     show.update(dt, camera, at);
@@ -553,6 +614,7 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
     dispose() {
       stopListening();
       input.drawing.enabled = false;
+      input.sword.enabled = false;
       endFight();
       assets.dispose();
       stage.dispose();

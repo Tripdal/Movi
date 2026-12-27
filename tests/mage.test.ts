@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { Kindness } from '../src/engine/kindness';
 import { Battle, type BattleEvent, type BodyNow } from '../src/games/mage/rules/battle';
 import { Lifter, type Loose } from '../src/games/mage/rules/lifter';
-import { QUEST, SPELLS, spellOf, STARTER } from '../src/games/mage/rules/spells';
-import { BUILDINGS, nextPiece, pay, place, type VillageState } from '../src/games/mage/rules/village';
+import { feared, QUEST, SPELLS, spellOf, STARTER, type SpellId } from '../src/games/mage/rules/spells';
+import { BUILDINGS, nextPiece, pay, place, spellbook, type VillageState } from '../src/games/mage/rules/village';
 
 const STILL: BodyNow = { lane: 0, crouch: 0, lift: 0 };
 type Doing = (t: number, battle: Battle) => Partial<BodyNow> | undefined;
@@ -135,7 +135,7 @@ describe('battle', () => {
       const boss = x.enemies[0];
       if (boss) {
         wanted.add(boss.fears);
-        x.cast(boss.fears);
+        x.cast(boss.fears as SpellId);
       }
     });
     expect(count('pop')).toBe(1);
@@ -231,5 +231,139 @@ describe('village', () => {
     expect(nextPiece(JSON.parse(JSON.stringify(v)))).toMatchObject({ piece: BUILDINGS[0]!.pieces[1] });
     for (let i = 0; i < 40; i++) v = place(pay(v));
     expect(nextPiece(pay(v))).toBeNull();
+  });
+});
+
+describe('more spells', () => {
+  const PICKS: SpellId[] = ['ice', 'vines', 'slow', 'heart', 'wall'];
+
+  test('finished houses open pages of the spellbook', () => {
+    const pieces = (id: string) => BUILDINGS.find((b) => b.id === id)!.pieces.map((p) => `${id}-${p}`);
+    const village = (built: string[]): VillageState => ({ built, pieces: 0, quests: 0 });
+    expect(spellbook(village([]))).toEqual(STARTER);
+    const one = spellbook(village(pieces('houseA')));
+    expect(one.length).toBeGreaterThan(5);
+    expect(spellbook(village([...pieces('houseA'), ...pieces('houseB')])).sort()).toEqual([...STARTER, ...PICKS].sort());
+  });
+
+  test('whatever five spells are taken along, every enemy can be answered with one of them', () => {
+    for (const equipped of [STARTER, PICKS, ['shield', 'wall', 'heart', 'slow', 'ice'], ['shield', 'wall', 'heart', 'slow', 'meteor']] as SpellId[][]) {
+      for (const kind of ['straw', 'bucket', 'umbrella'] as const) {
+        const answer = feared(kind, equipped);
+        expect(equipped).toContain(answer);
+        expect(SPELLS[answer].reach).not.toBe('self');
+      }
+      const b = battle(['straw', 'bucket', 'umbrella', 'boss'], { spells: equipped });
+      expect(run(b, 90, (_, x) => void (x.enemies[0] && x.cast(x.enemies[0].fears as SpellId))).count('won')).toBe(1);
+    }
+  });
+
+  test('slow time stretches an attack', () => {
+    const time = (slow: boolean) => {
+      const b = battle(['bucket']);
+      const { events } = run(b, 16, (_, x) => void (slow && x.attack && x.cast('slow')));
+      return events.find((e) => e.type === 'splat')!.at - events.find((e) => e.type === 'attack')!.at;
+    };
+    expect(time(true)).toBeGreaterThan(time(false) * 1.6);
+  });
+
+  test('the stone wall protects longer than the shield', () => {
+    const b = battle(['bucket']);
+    b.cast('wall');
+    expect(b.shield).toBeGreaterThan(SPELLS.shield.guards!);
+  });
+});
+
+describe('sword', () => {
+  const sword = (wave: Parameters<typeof battle>[0], more: Parameters<typeof battle>[1] = {}) => battle(wave, { style: 'sword', ...more });
+
+  test('enemies come close enough to be hit', () => {
+    const b = sword(['bucket']);
+    run(b, 2);
+    expect(b.enemies[0]!.ahead).toBeLessThan(3);
+  });
+
+  test('the swing from the open side pops, another one only tickles', () => {
+    for (const [kind, right, wrong] of [['bucket', 'left', 'down'], ['straw', 'down', 'right'], ['umbrella', 'up', 'left']] as const) {
+      const good = sword([kind]);
+      run(good, 2);
+      expect(good.strike(right).map((e) => e.type)).toEqual(expect.arrayContaining(['hit', 'pop']));
+      const bad = sword([kind]);
+      run(bad, 2);
+      expect(bad.strike(wrong).find((e) => e.type === 'hit')).toMatchObject({ strong: false });
+    }
+  });
+
+  test('small children may swing in any direction', () => {
+    const b = sword(['bucket'], { difficulty: 'small' });
+    run(b, 2);
+    expect(b.strike('down').some((e) => e.type === 'pop')).toBe(true);
+  });
+
+  test('a swing into the air hits nobody', () => {
+    expect(sword(['bucket']).strike('left')).toEqual([]);
+  });
+
+  test('a ball is stopped by the raised sword and hit back by a swing in time', () => {
+    const guard = run(sword(['bucket']), 30, (_, b) => ({ guard: !!b.attack }));
+    expect(guard.count('splat')).toBe(0);
+    expect(guard.events.find((e) => e.type === 'avoided')).toMatchObject({ by: 'blade' });
+    const b = sword(['bucket']);
+    const events: BattleEvent[] = [];
+    run(b, 12, (_, x) => void (x.attack && x.attack.left < 0.3 && events.push(...x.strike('down'))));
+    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['avoided', 'hit']));
+    expect(events.find((e) => e.type === 'hit')).toMatchObject({ strong: true });
+  });
+
+  test('the raised sword does not help against an attack from above the head', () => {
+    expect(run(sword(['umbrella']), 20, () => ({ guard: true })).count('splat')).toBeGreaterThan(0);
+  });
+
+  test('good hits charge the sword, and the next swing reaches everyone', () => {
+    const b = sword(Array.from({ length: 8 }, () => 'straw' as const));
+    for (let i = 0; i < 4; i++) {
+      run(b, 2.2, () => ({ guard: true, crouch: 0.9 }));
+      b.strike('down');
+    }
+    expect(b.charge).toBe(1);
+    run(b, 2.5, () => ({ guard: true, crouch: 0.9 }));
+    const here = b.enemies.length;
+    expect(here).toBeGreaterThan(1);
+    const events = b.strike('left');
+    expect(events[0]!.type).toBe('wave');
+    expect(events.filter((e) => e.type === 'pop')).toHaveLength(here);
+    expect(b.charge).toBe(0);
+  });
+});
+
+describe('shadow', () => {
+  const shadow = (wave: Parameters<typeof battle>[0], more: Parameters<typeof battle>[1] = {}) => battle(wave, { style: 'shadow', ...more });
+
+  test('a dagger flies to the enemy in front of the player', () => {
+    const b = shadow(['bucket', 'straw']);
+    run(b, 3);
+    const right = b.enemies.reduce((a, e) => (e.x > a.x ? e : a));
+    b.throwDagger(0.9);
+    const { events } = run(b, 1);
+    expect(events.find((e) => e.type === 'pop')).toMatchObject({ enemy: right });
+  });
+
+  test('who hides is not seen, who stands is', () => {
+    const hide = run(shadow(['straw']), 40, (_, b) => ({ crouch: b.attack?.kind === 'gaze' ? 0.8 : 0, lane: b.attack && b.attack.kind !== 'gaze' ? (b.attack.x > 0 ? -0.9 : 0.9) : 0 }));
+    expect(hide.events.some((e) => e.type === 'attack' && e.attack.kind === 'gaze')).toBe(true);
+    expect(hide.count('splat')).toBe(0);
+    const stand = run(shadow(['straw']), 20);
+    expect(stand.events.some((e) => e.type === 'splat' && e.attack.kind === 'gaze')).toBe(true);
+  });
+
+  test('daggers bounce off while they are looking', () => {
+    const b = shadow(['straw']);
+    let bounced = false;
+    run(b, 20, () => {
+      if (b.attack?.kind === 'gaze' && b.attack.left < 0.3 && !bounced) bounced = b.throwDagger(0).some((e) => e.type === 'bounce');
+      return { crouch: 0.8 };
+    });
+    expect(bounced).toBe(true);
+    expect(b.enemies).toHaveLength(1);
   });
 });

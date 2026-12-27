@@ -86,7 +86,10 @@ export class World {
     return world;
   }
 
+  private plants!: GLTF;
+
   private plant(nature: GLTF): void {
+    this.plants = nature;
     const random = seeded(11);
     const lists: Record<string, Spot[]> = {};
     const put = (part: string, x: number, z: number, size = 1, sink = 0.04) =>
@@ -287,6 +290,13 @@ export class World {
       at: at.setY(3.5 + Math.random()), count: 1, sprite: 'leaf', light: false, colour: ['#d9762f', '#e0a040', '#a8b557'], size: 0.13, grow: 1, life: 5.5, speed: 0.2,
       push: new Vector3(0.5, -0.3, 0.2), gravity: 0.12, drag: 0.3, spin: 2, swirl: 1.3,
     });
+  }
+
+  /** One plant or stone, for things that a game puts somewhere itself. */
+  nature(name: string): Object3D {
+    const holder = new Group();
+    holder.add(this.plants.scene.getObjectByName(name)!.clone());
+    return holder;
   }
 
   /** A see-through copy that shows where a piece belongs. */

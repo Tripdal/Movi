@@ -2,7 +2,7 @@ import { SEEN, type BodyPoint } from './body';
 import type { HandState, PlayerEvent, Side, SwingDirection } from './playerInput';
 import { LM } from './types';
 
-export const SWING = { speed: 4.5, rearm: 2.2, travel: 0.6, cooldown: 0.3 };
+export const SWING = { speed: 4.5, rearm: 2.2, travel: 0.6, cooldown: 0.3, turnback: 0.12 };
 export const PUSH = { reach: 0.78, from: 0.6, within: 0.5, cooldown: 0.6 };
 export const HANDS_UP = { hold: 0.08 };
 
@@ -11,15 +11,18 @@ const IDS = {
   right: { shoulder: LM.rightShoulder, elbow: LM.rightElbow, wrist: LM.rightWrist },
 };
 
+const OPPOSITE: Record<SwingDirection, SwingDirection> = { left: 'right', right: 'left', up: 'down', down: 'up' };
+
 interface Arm {
   seenFor: number;
   stroke: { x: number; y: number; peak: number; fired: boolean } | null;
   lastSwing: number;
+  lastDirection: SwingDirection;
   /** When the hand was last close to the body. */
   closeT: number;
 }
 
-const newArm = (): Arm => ({ seenFor: 0, stroke: null, lastSwing: -Infinity, closeT: -Infinity });
+const newArm = (): Arm => ({ seenFor: 0, stroke: null, lastSwing: -Infinity, lastDirection: 'up', closeT: -Infinity });
 
 /** Hand positions and the gestures made with the arms. Lengths in torso lengths, times in seconds. */
 export class ArmGestures {
@@ -84,16 +87,21 @@ export class ArmGestures {
       arm.stroke = null;
       return;
     }
+    // Whoever lifts the arm quickly and chops at once makes two swings, even if the hand never stops in between.
+    if (arm.stroke && (hand.x - arm.stroke.x) * hand.vx + (hand.y - arm.stroke.y) * hand.vy < 0) arm.stroke = null;
     arm.stroke ??= { x: hand.x, y: hand.y, peak: 0, fired: false };
     arm.stroke.peak = Math.max(arm.stroke.peak, hand.speed);
     const dx = hand.x - arm.stroke.x;
     const dy = hand.y - arm.stroke.y;
-    const ready = !arm.stroke.fired && t - arm.lastSwing > SWING.cooldown;
+    const direction: SwingDirection =
+      Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'up' : 'down';
+    // The way back is never the same swing counted twice, so it needs hardly any pause.
+    const pause = direction === OPPOSITE[arm.lastDirection] ? SWING.turnback : SWING.cooldown;
+    const ready = !arm.stroke.fired && t - arm.lastSwing > pause;
     if (!ready || arm.stroke.peak < SWING.speed || Math.hypot(dx, dy) < SWING.travel) return;
     arm.stroke.fired = true;
     arm.lastSwing = t;
-    const direction: SwingDirection =
-      Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'up' : 'down';
+    arm.lastDirection = direction;
     emit({ type: 'swing', t: t * 1000, hand: side, direction, speed: arm.stroke.peak });
   }
 

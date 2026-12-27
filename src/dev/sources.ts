@@ -31,7 +31,7 @@ export class RecordingPoseSource implements PoseSource {
 }
 
 const TICK_MS = 1000 / 30;
-const CONTROL_KEYS = /^(Arrow|Space|Key[QERUFXCL]$|Digit|Shift)/;
+const CONTROL_KEYS = /^(Arrow|Space|Key[QERUFXCVBL]$|Digit|Shift)/;
 
 /** Keyboard and mouse as a source of poses, at 30 frames per second like a typical webcam. */
 export class SimulatedPoseSource implements PoseSource {

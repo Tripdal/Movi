@@ -3,7 +3,7 @@ import { button, el } from '../../../engine/dom';
 import { t } from '../../../engine/i18n';
 import { GESTURE_ICONS, type GestureIcon } from '../../../engine/icons';
 import { SPELLS, type SpellId } from '../rules/spells';
-import { glyph, lesson, PICTURES } from './glyphs';
+import { glyph, lesson, PICTURES, STYLE_PICTURES } from './glyphs';
 
 export interface Choice {
   id: string;
@@ -20,6 +20,7 @@ export class Hud {
   readonly element = el('div', { class: 'emberwick' });
   private readonly spells = new Map<SpellId, HTMLElement>();
   private readonly bar = el('ul', { class: 'spells' });
+  private readonly power = el('div', { class: 'power', attrs: { hidden: '' } }, el('i'), el('span', { class: 'icon', html: STYLE_PICTURES.sword }));
   private readonly count = el('b', { text: '0' });
   private readonly purse = el('div', { class: 'purse' }, el('span', { class: 'icon', html: FIREFLY }), this.count);
   private readonly route = el('ol', { class: 'route', attrs: { hidden: '' } });
@@ -32,7 +33,7 @@ export class Hud {
   private hintKey = '';
 
   constructor(container: HTMLElement) {
-    this.element.append(this.ink, this.bar, this.purse, this.route, this.life, this.hint, this.warning, this.panel, this.curtain);
+    this.element.append(this.ink, this.bar, this.power, this.purse, this.route, this.life, this.hint, this.warning, this.panel, this.curtain);
     container.append(this.element);
   }
 
@@ -50,6 +51,15 @@ export class Hud {
 
   showSpells(shown: boolean): void {
     this.bar.classList.toggle('away', !shown);
+  }
+
+  /** How full of light the sword is, or null for other ways to play. */
+  charge(share: number | null, colour = '#ffb347'): void {
+    this.power.hidden = share === null;
+    if (share === null) return;
+    this.power.style.setProperty('--full', share.toFixed(2));
+    this.power.style.setProperty('--c', colour);
+    this.power.classList.toggle('ready', share >= 1);
   }
 
   rest(id: SpellId, share: number): void {
@@ -115,6 +125,9 @@ export class Hud {
     this.warning.style.setProperty('--left', Math.max(0, share).toFixed(3));
     if (this.warning.dataset.icon === icon) return;
     this.warning.dataset.icon = icon;
+    // The sign stands on the side where there is room, so it shows the way as well.
+    this.warning.style.left = `${icon === 'dodgeLeft' ? 27 : icon === 'dodgeRight' ? 73 : 50}%`;
+    this.warning.style.top = icon === 'duckStart' ? '24%' : '58%';
     this.warning.replaceChildren(el('span', { class: 'icon', html: GESTURE_ICONS[icon] }));
     this.warning.animate([{ transform: 'translate(-50%, -50%) scale(.4)' }, { transform: 'translate(-50%, -50%)' }], { duration: 300, easing: 'cubic-bezier(.3,1.7,.5,1)' });
   }
@@ -141,6 +154,32 @@ export class Hud {
         return b;
       })),
     );
+  }
+
+  /** Which five spells come along. The sixth one pushes the oldest out. */
+  book(title: string, known: readonly SpellId[], taken: readonly SpellId[], ready: string, done: (ids: SpellId[]) => void): void {
+    let mine = [...taken];
+    const pages = known.map((id) => {
+      const b = button('', { id: `spell-${id}`, icon: glyph(SPELLS[id].shape), onclick: () => {
+        mine = mine.includes(id) ? mine.filter((x) => x !== id) : [...mine.slice(-4), id];
+        show();
+      } });
+      b.classList.add('page');
+      b.setAttribute('aria-label', id);
+      b.style.setProperty('--c', SPELLS[id].colour);
+      b.append(el('span', { class: 'what', html: PICTURES[id] }));
+      return b;
+    });
+    const go = button(ready, { id: 'book-ready', onclick: () => done(known.filter((id) => mine.includes(id))) });
+    go.classList.add('go');
+    const show = () => {
+      known.forEach((id, i) => pages[i]!.setAttribute('aria-pressed', String(mine.includes(id))));
+      go.disabled = mine.length === 0;
+    };
+    show();
+    this.panel.hidden = false;
+    this.panel.className = 'panel';
+    this.panel.replaceChildren(el('h2', { text: title }), el('div', { class: 'pages' }, ...pages), go);
   }
 
   /** The end of a quest: one to three stars and the fireflies. */

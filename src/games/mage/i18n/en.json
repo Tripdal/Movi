@@ -15,10 +15,20 @@
   "who": "Who are you today?",
   "mage": "Mage",
   "quest": "To the forest!",
-  "stay": "Stay in the village",
   "boss": "Old Grumble wants to keep the roof!",
   "friend": "He gives everything back!",
   "won": "Well done!",
   "done": "The house is ready!",
-  "home": "Back to the village"
+  "sword": "Sword",
+  "shadow": "Shadow",
+  "book": "Which five spells?",
+  "ready": "Ready!",
+  "block": "Sword up!",
+  "swing": "Swing your arm!",
+  "cut.across": "Swing sideways!",
+  "cut.down": "Chop down!",
+  "cut.up": "Swing up!",
+  "throw": "Throw when they look away!",
+  "hide": "Hide!",
+  "glowing": "The sword is full of light. Swing!"
 }

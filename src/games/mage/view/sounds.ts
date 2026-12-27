@@ -44,6 +44,20 @@ export class Sounds {
     } else if (id === 'meteor') {
       a.noise({ from: 3000, to: 260, length: 1.1, volume: 0.35, narrow: 1.4 });
       a.tone({ from: 760, to: 90, length: 1.1, volume: 0.12, attack: 0.3 });
+    } else if (id === 'ice') {
+      this.chime([2093, 2637, 3136, 2349], 0.045, 0.07, 0.5);
+      a.noise({ from: 6500, to: 3200, length: 0.4, volume: 0.18, narrow: 1.5 });
+    } else if (id === 'vines') {
+      a.tone({ from: 110, to: 220, length: 0.6, volume: 0.22, shape: 'triangle', attack: 0.15 });
+      for (let i = 0; i < 5; i++) a.noise({ from: 900 + i * 250, at: i * 0.08, length: 0.07, volume: 0.22, narrow: 3 });
+    } else if (id === 'slow') {
+      a.tone({ from: 880, to: 220, length: 1.4, volume: 0.14, attack: 0.05 });
+      this.chime([587, 494, 392, 294], 0.22, 0.09, 1);
+    } else if (id === 'heart') {
+      this.chime([523, 659, 784, 1047], 0.1, 0.12, 0.9);
+    } else if (id === 'wall') {
+      a.noise({ from: 220, to: 90, length: 0.7, volume: 0.6, narrow: 0.7 });
+      for (let i = 0; i < 3; i++) a.tone({ from: 120 - i * 14, to: 50, at: i * 0.12, length: 0.2, volume: 0.5 });
     } else {
       a.noise({ from: 500, to: 2600, length: 0.6, volume: 0.45, narrow: 2.2 });
       this.chime([988, 1319], 0.08, 0.04);
@@ -83,8 +97,8 @@ export class Sounds {
   }
 
   /** Two clear notes. Always the same, so children learn what they mean. */
-  warn(answer: 'duck' | 'aside'): void {
-    const [a, b] = answer === 'duck' ? [784, 523] : [587, 784];
+  warn(answer: 'duck' | 'aside' | 'block'): void {
+    const [a, b] = { duck: [784, 523], aside: [587, 784], block: [659, 659] }[answer] as [number, number];
     this.chime([a, b], 0.14, 0.15, 0.3);
   }
 
@@ -97,6 +111,35 @@ export class Sounds {
   blocked(): void {
     this.chime([1175, 1760], 0.04, 0.15, 0.7);
     this.audio.tone({ from: 220, to: 110, length: 0.2, volume: 0.25 });
+  }
+
+  /** A warm hum that bends with the speed of the arm, with a flutter like a flame in the wind. */
+  swing(speed: number): void {
+    const k = Math.min(1, speed / 12);
+    this.audio.noise({ from: 380, to: 1500 + 1400 * k, length: 0.24, volume: 0.32 + 0.2 * k, narrow: 1.6 });
+    this.audio.tone({ from: 294, to: 440 + 180 * k, length: 0.2, volume: 0.07, shape: 'triangle', attack: 0.03 });
+    this.audio.tone({ from: 1760, to: 1175, at: 0.04, length: 0.18, volume: 0.025 });
+  }
+
+  /** Metal with a small bell inside. */
+  clang(): void {
+    for (const [k, v] of [[1, 0.2], [2.41, 0.12], [3.9, 0.08], [5.7, 0.05]] as const) this.audio.tone({ from: 620 * k, length: 0.5 / Math.sqrt(k), volume: v });
+    this.audio.noise({ from: 5200, to: 1800, length: 0.07, volume: 0.35 });
+  }
+
+  charged(): void {
+    this.chime([587, 740, 880, 1175, 1480], 0.06, 0.1, 0.8);
+  }
+
+  wave(): void {
+    this.audio.noise({ from: 260, to: 3200, length: 0.7, volume: 0.5, narrow: 0.8 });
+    this.audio.tone({ from: 110, to: 440, length: 0.6, volume: 0.28 });
+    this.chime([880, 1175, 1760], 0.05, 0.12, 0.9);
+  }
+
+  dagger(): void {
+    this.audio.noise({ from: 2400, to: 5200, length: 0.14, volume: 0.24, narrow: 2.5 });
+    this.audio.tone({ from: 440, to: 220, length: 0.2, volume: 0.08, shape: 'triangle' });
   }
 
   whoosh(): void {
