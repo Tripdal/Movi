@@ -13,6 +13,8 @@ export interface PlayerSpot {
 const LOST_AFTER_S = 0.7;
 /** Someone has to stand on the play spot this long to be taken for the returning player. */
 const RETURN_AFTER_S = 0.4;
+/** Until then the player is only expected where the movement was going. */
+const SURPRISED_AFTER_S = 0.25;
 const MAX_SIZE_CHANGE = 0.35;
 
 export type LockResult = { status: 'tracked'; points: BodyPoint[] } | { status: 'holding' | 'lost'; points: null };
@@ -58,7 +60,10 @@ export class PlayerLock {
       y: this.last.y + this.velocity.y * Math.min(this.missing, 0.15),
       size: this.last.size,
     };
-    const match = this.best(people, expected, Math.min(1.5, 0.35 + 4 * this.missing));
+    let match = this.best(people, expected, Math.min(1.5, 0.35 + 4 * this.missing));
+    // Somebody who turned round in the middle of a step is not where they were heading. Then the last place counts,
+    // and after a moment the play spot, exactly as for a player who comes back.
+    if (!match && this.missing > SURPRISED_AFTER_S) match = this.best(people, this.last, 1.5) ?? this.best(people, home, 1.5);
     if (match) {
       this.follow(match.spot, this.missing);
       return { status: 'tracked', points: match.points };

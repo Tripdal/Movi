@@ -22,7 +22,7 @@ export function homeScreen(actions: HomeActions): HTMLElement {
         onclick: () => actions.play(game),
         attrs: { type: 'button', 'data-id': `game-${game.id}`, style: `--poster: ${game.colour}` },
       },
-      el('span', { class: 'art', html: game.poster }),
+      el('span', { class: 'art' }, el('img', { attrs: { src: game.poster, alt: '' } })),
       el(
         'span',
         { class: 'label' },

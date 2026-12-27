@@ -263,7 +263,7 @@ export class Fight {
     if (attack) {
       const left = Math.max(0, attack.left / attack.total);
       u['power']!.value = 1 - left;
-      hud.warn(attack.answer === 'duck' ? 'duckStart' : attack.answer === 'block' ? 'block' : heroAt.x > this.origin.x + 0.15 ? 'dodgeLeft' : 'dodgeRight', left);
+      hud.warn(attack.answer === 'duck' ? 'duckStart' : attack.answer === 'block' ? 'block' : attack.side < 0 ? 'dodgeLeft' : 'dodgeRight', left);
       this.bar.position.set(heroAt.x, this.origin.y + 1.02 + left * 0.35, heroAt.z);
       this.bar.material.opacity = 0.25 + 0.4 * (1 - left) + 0.12 * Math.sin(attack.left * 9);
     }

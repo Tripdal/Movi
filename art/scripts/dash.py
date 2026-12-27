@@ -237,7 +237,7 @@ def cart(name):
         stems.add(tube([(x, y, z + r * 0.62), (x + 0.02, y, z + r * 0.95), (x + 0.07, y - 0.02, z + r * 1.12)], [0.045, 0.032, 0.028], 5))
     return [m.build(f'{name}_wood', whitewood()), st.sculpted(f'{name}_wheels', wheels, toy(), 1200, paint(BLUE, 0, 0.7)),
             st.add_mesh(f'{name}_awning', v, tri, cloth, normal, np.array(c), np.array(uv)),
-            st.sculpted(f'{name}_pumpkins', p, toy(), 1300, paint('#ff9a2e', 0.5, 1.2, 0.6)), st.sculpted(f'{name}_stems', stems, toy(), 260, paint('#5f9a3f', 0.9, 1.4))]
+            st.sculpted(f'{name}_pumpkins', p, toy(), 1300, paint('#ffae42', 0.4, 0.9, 0.88)), st.sculpted(f'{name}_stems', stems, toy(), 260, paint('#5f9a3f', 0.9, 1.4))]
 
 
 def swing_frame(name):

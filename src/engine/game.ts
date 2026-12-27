@@ -13,7 +13,7 @@ export interface GameManifest {
   ages: [from: number, to: number];
   /** Texts of the game, including `title` and `blurb`. */
   texts: Record<Language, Texts>;
-  /** SVG picture for the home screen. */
+  /** Address of the picture for the home screen, 4 : 3.7, taken from the game itself. */
   poster: string;
   /** Colour behind the poster and while loading. */
   colour: string;

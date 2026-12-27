@@ -258,6 +258,17 @@ describe('more spells', () => {
     }
   });
 
+  test('the side to step to is chosen once and does not change while the player moves', () => {
+    const sides = new Set<number>();
+    const b = battle(['bucket']);
+    let one: unknown = null;
+    run(b, 20, (_, x) => {
+      if (x.attack && (one ??= x.attack) === x.attack) sides.add(x.attack.side);
+      return { lane: x.attack ? 1 - x.attack.left / x.attack.total : 0 };
+    });
+    expect([...sides]).toEqual([1]);
+  });
+
   test('slow time stretches an attack', () => {
     const time = (slow: boolean) => {
       const b = battle(['bucket']);

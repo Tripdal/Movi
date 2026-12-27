@@ -35,6 +35,8 @@ export interface Attack {
   from: Enemy;
   /** Where it will land, in metres to the side. */
   x: number;
+  /** The side to step to, for attacks that are answered with a step. Chosen once, so the sign never changes its mind. */
+  side: -1 | 1;
   total: number;
   /** Seconds until it lands. */
   left: number;
@@ -287,7 +289,7 @@ export class Battle {
       const kinds = this.style === 'shadow' ? SNEAKY[from.kind] : ATTACKS[from.kind];
       const kind = kinds[this.turn % kinds.length]!;
       const total = rules.warn * this.kindness.time;
-      this.attack = { kind, from, x: Math.max(-1, Math.min(1, body.lane)) * STEP, total, left: total, answer: DUCKED.includes(kind) ? 'duck' : kind === 'ball' && this.style === 'sword' ? 'block' : 'aside' };
+      this.attack = { kind, from, x: Math.max(-1, Math.min(1, body.lane)) * STEP, side: body.lane > 0.15 ? -1 : 1, total, left: total, answer: DUCKED.includes(kind) ? 'duck' : kind === 'ball' && this.style === 'sword' ? 'block' : 'aside' };
       this.safe = null;
       events.push({ type: 'attack', attack: this.attack });
       return;

@@ -250,6 +250,12 @@ describe('several people', () => {
     expect(events[1]!.t).toBeLessThan(7200);
   });
 
+  test('a player who suddenly changes direction is not called lost', () => {
+    // From far right to far left at once, faster than the tracker expects.
+    const { names } = play(4, (t) => ({ x: 0.45 * pulse(t, 1, 1.9, 0.12) - 0.45 * pulse(t, 1.8, 3, 0.1) }));
+    expect(names).not.toContain('playerLost');
+  });
+
   test('when the camera delivers nothing at all, the player counts as lost and is found again later', () => {
     const { tracker, events } = play(2, (t) => ({ squat: 0.9 * smooth(1, 1.3, t) }));
     tracker.interrupt(4000);

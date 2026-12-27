@@ -1,191 +1,211 @@
-import {
-  BackSide,
-  BufferAttribute,
-  Color,
-  CylinderGeometry,
-  Fog,
-  Group,
-  HemisphereLight,
-  InstancedMesh,
-  Mesh,
-  MeshStandardMaterial,
-  Object3D,
-  PlaneGeometry,
-  ShaderMaterial,
-  SphereGeometry,
-  type BufferGeometry,
-  type Scene,
-} from 'three';
+import { Group, type Mesh, type MeshStandardMaterial, type Object3D, type Scene, Vector3, type WebGLRenderer } from 'three';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import type { Assets } from '../../engine/assets';
+import { Forest } from '../../engine/forest';
+import type { Particles } from '../../engine/fx/particles';
+import { Grass } from '../../engine/grass';
+import { createGround, createHorizon } from '../../engine/ground';
+import { Backdrop, SUNNY, wind } from '../../engine/look';
+import { mergeStill } from '../../engine/merge';
+import type { QualitySettings } from '../../engine/quality';
+import { seeded, type Spot } from '../../engine/scatter';
 
-/** Repeatable, so the meadow looks the same every time. */
-function seeded(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a * 16807) % 2147483647;
-    return a / 2147483647;
-  };
-}
+const smooth = (a: number, b: number, x: number) => {
+  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+};
+const wave = (x: number, z: number) => Math.sin(x * 0.31 + z * 0.17) * 0.5 + Math.sin(x * 0.13 - z * 0.29 + 2) * 0.5;
 
-/** Pushes the points of a shape in and out a little, so nothing looks machine-made. */
-function rough(geometry: BufferGeometry, amount: number, seed: number): BufferGeometry {
-  const position = geometry.getAttribute('position') as BufferAttribute;
-  for (let i = 0; i < position.count; i++) {
-    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
-    const n = Math.sin(x * 5.1 + seed) * Math.sin(y * 4.3 + seed * 2) * Math.sin(z * 4.7 + seed * 3);
-    position.setXYZ(i, x * (1 + n * amount), y * (1 + n * amount), z * (1 + n * amount));
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-const groundHeight = (x: number, z: number) => {
-  const away = Math.max(0, Math.hypot(x, z) - 5);
-  return Math.min(1, away / 7) * (0.8 * Math.sin(x * 0.23 + 1) + 0.6 * Math.sin(z * 0.31 - x * 0.11)) + away * away * 0.0021;
+/** A flat round place in the middle, soft hills around it. */
+const groundY = (x: number, z: number): number => {
+  const r = Math.hypot(x, z);
+  return smooth(5, 24, r) * (0.9 + 1.5 * wave(x, z)) + 0.04 * wave(x * 5, z * 5) * smooth(3, 5, r);
+};
+/** A sandy circle to play on, and a path that leads from it to the cottage. */
+const pathX = (z: number) => 1.6 * Math.sin(z * 0.2) - z * 0.16;
+const sand = (x: number, z: number): number => {
+  const ragged = 0.22 * wave(x * 6, z * 6);
+  const circle = smooth(3.7, 2.9, Math.hypot(x, z * 1.35) + ragged);
+  const way = z < 0 && z > -21 ? smooth(1.35, 0.8, Math.abs(x - pathX(z)) + ragged) : 0;
+  return Math.max(circle, way);
 };
 
-/** A sunny meadow made of placeholder shapes. Real art comes with the art pipeline in M3b. */
+const HOUSES = [
+  { part: 'cottage', x: 4.6, z: -22, turn: -0.35, size: 1.2, room: 4 },
+  { part: 'windmill', x: -10.5, z: -27, turn: 0.4, size: 1.3, room: 5 },
+] as const;
+
+/** The village green on a sunny morning. */
 export class World {
-  private readonly clouds: Group[] = [];
-  private readonly crowns: Mesh[] = [];
-  private readonly grass: InstancedMesh;
-  private time = 0;
+  private readonly forest = new Forest();
+  private readonly grass: Grass[] = [];
+  private readonly sails: Object3D[] = [];
+  private readonly balloons: { group: Group; home: Vector3; phase: number }[] = [];
+  private t = 0;
+  private drift = 0;
 
-  constructor(scene: Scene) {
-    const horizon = new Color('#d9ecd2');
-    scene.fog = new Fog(horizon, 14, 62);
-    scene.add(new HemisphereLight('#cfeaff', '#8a9a4d', 1.5));
+  private constructor(private readonly scene: Scene, readonly backdrop: Backdrop) {}
 
+  static async create(scene: Scene, renderer: WebGLRenderer, assets: Assets, quality: QualitySettings): Promise<World> {
+    const surfaces = Promise.all(['meadow', 'meadow_n', 'sand', 'sand_n', 'grass'].map((name) => assets.texture(name)));
+    const [backdrop, nature, sunny, maps] = await Promise.all([Backdrop.create(scene, renderer, SUNNY), assets.model('nature'), assets.model('sunny'), surfaces]);
+    const world = new World(scene, backdrop);
     scene.add(
-      new Mesh(
-        new SphereGeometry(90, 32, 20),
-        new ShaderMaterial({
-          side: BackSide,
-          depthWrite: false,
-          uniforms: { top: { value: new Color('#4aa9d8') }, low: { value: horizon } },
-          vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-          fragmentShader:
-            'uniform vec3 top; uniform vec3 low; varying float h; void main(){ gl_FragColor = vec4(mix(low, top, smoothstep(0.0, 0.42, h)), 1.0);\n#include <colorspace_fragment>\n}',
-        }),
-      ),
+      createHorizon([
+        { distance: 168, height: 30, colour: '#9fd0e6', foot: '#cdeaf3' },
+        { distance: 140, height: 19, colour: '#8fcbb8', foot: '#c4e8d9' },
+        { distance: 116, height: 11, colour: '#79bd8a', foot: '#a9dba8', trees: true },
+      ], 5),
+      createGround({
+        area: { x: [-46, 46], z: [-72, 12] }, height: groundY, path: sand,
+        wild: (x, z) => 0.5 * smooth(8, 20, Math.hypot(x, z)) * (0.5 + 0.6 * wave(x * 2, z * 2)),
+        maps: { base: maps[0]!, baseNormal: maps[1]!, path: maps[2]!, pathNormal: maps[3]!, wild: maps[4]! },
+        scale: { base: 3.2, path: 4.8, wild: 3 }, tint: '#fffdf4',
+      }),
     );
-
-    const ground = new PlaneGeometry(130, 90, 120, 90).rotateX(-Math.PI / 2).translate(0, 0, -28);
-    const position = ground.getAttribute('position') as BufferAttribute;
-    const colours = new Float32Array(position.count * 3);
-    const [light, dark, sand] = [new Color('#a9cc58'), new Color('#6fae57'), new Color('#f0d391')];
-    for (let i = 0; i < position.count; i++) {
-      const [x, z] = [position.getX(i), position.getZ(i)];
-      position.setY(i, groundHeight(x, z));
-      const patch = 0.5 + 0.5 * Math.sin(x * 0.7) * Math.sin(z * 0.6 + x * 0.3);
-      const colour = light.clone().lerp(dark, patch);
-      const path = Math.hypot(x * 0.62, z * 1.05 - 0.2);
-      colour.lerp(sand, 1 - Math.min(1, Math.max(0, (path - 1.7) / 0.7)));
-      colour.toArray(colours, i * 3);
-    }
-    ground.setAttribute('color', new BufferAttribute(colours, 3));
-    ground.computeVertexNormals();
-    const floor = new Mesh(ground, new MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
-    floor.receiveShadow = true;
-    scene.add(floor);
-
-    this.addTrees(scene);
-    this.addClouds(scene);
-    this.grass = this.addGrass(scene);
+    world.plant(nature, sunny);
+    world.build(sunny);
+    world.setQuality(quality);
+    return world;
   }
 
-  update(dt: number): void {
-    this.time += dt;
-    this.clouds.forEach((cloud, i) => {
-      cloud.position.x += dt * (0.18 + i * 0.03);
-      if (cloud.position.x > 34) cloud.position.x = -34;
-    });
-    this.crowns.forEach((crown, i) => (crown.rotation.z = Math.sin(this.time * 0.9 + i) * 0.025));
-    this.grass.rotation.z = Math.sin(this.time * 1.3) * 0.006;
-  }
+  private plant(nature: GLTF, sunny: GLTF): void {
+    const random = seeded(12);
+    const lists: Record<string, Spot[]> = {};
+    const put = (part: string, x: number, z: number, size = 1, sink = 0.03, turn = random() * 6.28) =>
+      (lists[part] ??= []).push({ x, y: groundY(x, z) - sink * size, z, size, turn });
+    const taken: [number, number, number][] = HOUSES.map(({ x, z, room }) => [x, z, room]);
+    const free = (x: number, z: number, r: number) => sand(x, z) < 0.05 && taken.every(([a, b, c]) => Math.hypot(a - x, b - z) > r + c);
+    const own = (part: string, x: number, z: number, r: number, size = 1, turn?: number) => {
+      put(part, x, z, size, 0.03, turn);
+      taken.push([x, z, r]);
+    };
 
-  private addTrees(scene: Scene): void {
-    const trunk = new CylinderGeometry(0.16, 0.27, 1.9, 10).translate(0, 0.9, 0);
-    const bark = new MeshStandardMaterial({ color: '#8b5b3c', roughness: 1 });
-    const greens = ['#4f9d58', '#6cb255', '#3e8a5c'].map((color) => new MeshStandardMaterial({ color, roughness: 0.95 }));
-    const spots = [
-      [-7.4, -6.5, 1.15], [7.9, -7.4, 1.25], [-10.5, -9, 1.7], [10.8, -10.5, 1.8], [-5.4, -14, 1.2], [5.4, -16, 1.3],
-      [-16, -15, 2.1], [16.5, -16, 2.2], [1.6, -27, 1.5], [-9.5, -21, 2], [9, -23, 2],
-    ] as const;
-    spots.forEach(([x, z, size], i) => {
-      const tree = new Group();
-      const stem = new Mesh(trunk, bark);
-      const crown = new Mesh(rough(new SphereGeometry(1.05, 40, 28), 0.3, i + 1), greens[i % 3]!);
-      crown.position.y = 2.4;
-      crown.scale.set(1, 1.12, 1);
-      const small = new Mesh(rough(new SphereGeometry(0.62, 28, 20), 0.28, i + 5), greens[(i + 1) % 3]!);
-      small.position.set(i % 2 ? 0.75 : -0.75, 1.95, 0.25);
-      for (const part of [stem, crown, small]) {
-        part.castShadow = true;
-        part.receiveShadow = true;
+    // The frame of the picture: placed by hand, so the hero always stands in front of something calm.
+    own('puff-c', -8.4, -10.5, 2, 1.15);
+    own('puff-a', 9.6, -12, 2, 1.25);
+    own('puff-b', -12.5, -16, 2.2, 1.3);
+    own('puff-c', 13.5, -17.5, 2.2, 1.3);
+    own('hay', -4.2, -8.2, 1.2, 1.05, 1.9);
+    own('hay', 5.4, -10.6, 1.2, 1.1, 1.9);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        const angle = side * (0.42 + i * 0.2);
+        const x = Math.sin(angle) * 6.6;
+        const z = -Math.cos(angle) * 5.6 + 0.6;
+        if (taken.some(([a, b, c]) => c > 1 && Math.hypot(a - x, b - z) < 1.1)) continue;
+        own('picket', x, z, 0.6, 1, -angle);
       }
-      tree.add(stem, crown, small);
-      tree.position.set(x, groundHeight(x, z) - 0.08, z);
-      tree.rotation.y = i * 1.7;
-      tree.scale.setScalar(size);
-      this.crowns.push(crown);
-      scene.add(tree);
-    });
-  }
-
-  private addClouds(scene: Scene): void {
-    const white = new MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#ffe9c9', emissiveIntensity: 0.28, fog: false });
-    const ball = new SphereGeometry(1, 20, 14);
-    for (let i = 0; i < 6; i++) {
-      const cloud = new Group();
-      for (const [x, y, s] of [[0, 0, 1.3], [1.35, -0.2, 0.95], [-1.4, -0.22, 1], [0.6, 0.55, 0.85], [2.2, -0.42, 0.55]] as const) {
-        const puff = new Mesh(ball, white);
-        puff.position.set(x, y, 0);
-        puff.scale.set(s, s * 0.78, s * 0.7);
-        cloud.add(puff);
+      for (let i = 0; i < 26; i++) {
+        const x = side * (4.6 + random() * 5.4);
+        const z = -3.6 - random() * 3.4;
+        if (free(x, z, 0.12)) own('sunflower', x, z, 0.3, 0.7 + random() * 0.3, (random() - 0.5) * 0.7);
       }
-      cloud.position.set(-30 + i * 11.5, 10.5 + (i % 3) * 2.6, -34 - (i % 2) * 8);
-      cloud.scale.setScalar(1 + (i % 3) * 0.35);
-      this.clouds.push(cloud);
-      scene.add(cloud);
+    }
+    for (let i = 0; i < 420; i++) {
+      const x = (random() - 0.5) * 84;
+      const z = -9 - random() ** 0.8 * 60;
+      if (Math.abs(x) < 4 + -z * 0.12 || !free(x, z, 2.1)) continue;
+      own(random() < 0.25 ? 'puff-c' : random() < 0.6 ? 'puff-a' : 'puff-b', x, z, 2, 0.9 + random() * 0.5);
+    }
+    const small = ['bush-a', 'rock-a', 'bush-a', 'rock-c', 'mushroom'];
+    for (let i = 0; i < 110; i++) {
+      const x = (random() - 0.5) * 26;
+      const z = 1 - random() * 24;
+      const part = small[Math.floor(random() * small.length)]!;
+      if (Math.hypot(x, z) < 4.4 || !free(x, z, 0.35)) continue;
+      put(part, x, z, 0.5 + random() * 0.6, part.startsWith('rock') ? 0.12 : 0.03);
+      taken.push([x, z, 0.4]);
+    }
+    for (let i = 0; i < 300; i++) {
+      const family = seeded(Math.floor(i / 7) + 70);
+      const angle = family() * Math.PI * 2;
+      const r = 4 + family() * 9;
+      const x = Math.sin(angle) * r + (random() - 0.5) * 1.7;
+      const z = Math.cos(angle) * r * 0.85 - 1 + (random() - 0.5) * 1.7;
+      if (z < 3.5 && sand(x, z) < 0.05) put(['flowers-a', 'flowers-b', 'flowers-c'][Math.floor(family() * 3)]!, x, z, 1 + random() * 0.6, 0);
+    }
+    for (const [part, spots] of Object.entries(lists)) {
+      const source = /^(puff|sunflower|hay|picket)/.test(part) ? sunny : nature;
+      this.forest.add(source, part, spots, part.startsWith('puff') ? `${part}-far` : undefined);
+    }
+    this.scene.add(...this.forest.build((name) => !name.startsWith('petals') && !name.startsWith('small')));
+
+    for (const [from, to, half, count] of [[-9, 3.5, 10, 9500], [-24, -9, 15, 7000]] as const) {
+      const grass = new Grass({
+        count, seed: 40 - from, height: groundY, area: { x: [-half, half], z: [from, to] }, blade: 0.2,
+        grows: (x, z, r) => {
+          if (sand(x, z) > 0.2) return false;
+          const tall = smooth(3, 7, Math.hypot(x, z)) * 0.55 + 0.6 + 0.25 * wave(x * 6, z * 6);
+          return r() < 0.3 + tall * 0.6 && tall * (0.75 + r() * 0.5);
+        },
+        root: '#4f9040', tip: ['#86c64c', '#c6e070'],
+      });
+      this.grass.push(grass);
+      this.scene.add(grass.mesh);
     }
   }
 
-  private addGrass(scene: Scene): InstancedMesh {
-    const random = seeded(11);
-    const blade = new PlaneGeometry(0.07, 0.34, 1, 3).translate(0, 0.17, 0);
-    const shape = blade.getAttribute('position') as BufferAttribute;
-    for (let i = 0; i < shape.count; i++) {
-      const up = shape.getY(i) / 0.34;
-      shape.setX(i, shape.getX(i) * (1 - up * 0.9));
-      shape.setZ(i, up * up * 0.1);
+  private build(sunny: GLTF): void {
+    const shared = new Map<string, MeshStandardMaterial>();
+    const still = (name: string) => {
+      const part = sunny.scene.getObjectByName(name);
+      if (!part) throw new Error(`The model has no part called ${name}.`);
+      const holder = new Group();
+      holder.add(part.clone());
+      return mergeStill([holder], shared);
+    };
+    for (const { part, x, z, turn, size } of HOUSES) {
+      const holder = new Group();
+      holder.add(still(part));
+      if (part === 'windmill') {
+        const sails = still('windmill-sails');
+        sails.position.set(0, 6.15, 1.9);
+        this.sails.push(sails);
+        holder.add(sails);
+      }
+      holder.position.set(x, groundY(x, z) - 0.15, z);
+      holder.rotation.y = turn;
+      holder.scale.setScalar(size);
+      this.scene.add(holder);
     }
-    // Normals that point up make each blade take the light of the ground, so the meadow looks soft and even.
-    const normal = blade.getAttribute('normal') as BufferAttribute;
-    for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, 1, 0);
-    const count = 6500;
-    const grass = new InstancedMesh(blade, new MeshStandardMaterial({ roughness: 1 }), count);
-    const dummy = new Object3D();
-    const colour = new Color();
-    for (let i = 0; i < count; i++) {
-      let [x, z] = [0, 0];
-      do {
-        x = (random() - 0.5) * 26;
-        z = 3.2 - random() * 17;
-      } while (Math.hypot(x * 0.62, z * 1.05 - 0.2) < 2.15);
-      const flower = random() < 0.05;
-      const size = z > 1.5 ? 0.7 : 1;
-      dummy.position.set(x, groundHeight(x, z) - 0.02, z);
-      dummy.rotation.set((random() - 0.5) * 0.3, (random() - 0.5) * 1.8, (random() - 0.5) * 0.5);
-      dummy.scale.set(flower ? 1.5 : 1, flower ? 0.62 : 0.5 + random() * 0.6, 1);
-      dummy.scale.multiplyScalar(size);
-      dummy.updateMatrix();
-      grass.setMatrixAt(i, dummy.matrix);
-      if (flower) colour.set(random() < 0.5 ? '#fff3d9' : '#ff9a76');
-      else colour.set('#7dbb55').lerp(new Color('#c4dc6a'), random());
-      grass.setColorAt(i, colour);
+    for (const [x, y, z, colour] of [[-15, 11.5, -46, '#ffffff'], [14, 14, -60, '#8fd8ff'], [27, 9, -52, '#ffe48a']] as const) {
+      const group = still('balloon');
+      for (const m of group.children as Mesh[]) {
+        m.castShadow = false;
+        if (!m.name.startsWith('stripes')) continue;
+        m.material = (m.material as MeshStandardMaterial).clone();
+        (m.material as MeshStandardMaterial).color.set(colour);
+      }
+      this.scene.add(group);
+      this.balloons.push({ group, home: new Vector3(x, y, z), phase: x });
     }
-    grass.receiveShadow = true;
-    scene.add(grass);
-    return grass;
+    for (const material of shared.values()) material.envMapIntensity = 0.95;
+  }
+
+  setQuality(quality: QualitySettings): void {
+    for (const g of this.grass) g.density(quality.plants);
+    const { level } = quality;
+    this.forest.reach = level === 'high' ? { near: 18, far: 100, small: 62 } : level === 'medium' ? { near: 12, far: 85, small: 46 } : { near: 7, far: 70, small: 30 };
+    this.backdrop.shadowRange(level === 'low' ? 8 : 11);
+  }
+
+  update(dt: number, hero: Vector3, camera: Vector3, particles: Particles): void {
+    this.t += dt;
+    wind.time.value = this.t;
+    this.backdrop.follow(new Vector3());
+    for (const g of this.grass) g.press.value = [hero.x, hero.z, 1];
+    this.forest.update(camera);
+    for (const s of this.sails) s.rotation.z += dt * 0.55;
+    for (const { group, home, phase } of this.balloons) {
+      group.position.set(home.x + Math.sin(this.t * 0.07 + phase) * 4, home.y + Math.sin(this.t * 0.4 + phase) * 0.8, home.z);
+      group.rotation.y = Math.sin(this.t * 0.1 + phase) * 0.5;
+    }
+    this.drift += dt;
+    if (this.drift < 0.3) return;
+    this.drift = 0;
+    const at = new Vector3((Math.random() - 0.5) * 12, 0.8 + Math.random() * 3, 1 - Math.random() * 9);
+    if (Math.random() < 0.5) particles.burst({ at, count: 1, sprite: 'leaf', light: false, colour: ['#ffc3d4', '#ffe3ea', '#ff9dba'], size: 0.1, grow: 1, life: 4, speed: 0.3, push: new Vector3(0.7, -0.35, 0.2), gravity: 0.12, drag: 0.3, spin: 2.4, swirl: 1.2 });
+    else particles.burst({ at, count: 1, sprite: 'dust', light: false, colour: '#fffbe6', size: 0.07, grow: 1, life: 3.5, speed: 0.15, push: new Vector3(0.3, 0.1, 0), drag: 0.1, swirl: 0.5, alpha: 0.85 });
   }
 }

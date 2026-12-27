@@ -72,7 +72,7 @@ svg { display: block; }
 .poster:nth-child(3) { rotate: 1.6deg; }
 .poster:not(:disabled):is(:hover, :focus-visible) { transform: translateY(calc(var(--u) * -1.5)) scale(1.03); }
 .poster .art { display: block; aspect-ratio: 4 / 3.7; border-radius: calc(var(--u) * 2.8); overflow: hidden; background: var(--poster); }
-.poster .art svg { width: 100%; height: 100%; }
+.poster .art img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .poster .label { display: grid; padding: calc(var(--u) * 1.2) calc(var(--u) * 1.2) calc(var(--u) * 0.4); }
 .poster strong { font-size: calc(var(--u) * 4.3); font-weight: 800; line-height: 1.05; }
 .poster .label span { font-size: calc(var(--u) * 3); color: #50687a; }
