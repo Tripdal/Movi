@@ -1,1 +1,20 @@
-{ "title": "The running game" }
+{
+  "title": "Dash & Bonk",
+  "blurb": "Run on the spot, jump, duck and dodge",
+  "copy": "Wave your arms!",
+  "run": "Run on the spot!",
+  "go": "Go!",
+  "jump": "Jump!",
+  "duck": "Duck!",
+  "left": "To the left!",
+  "right": "To the right!",
+  "high": "Reach up!",
+  "side": "Stretch your arm!",
+  "bonk.log": "Bonk!",
+  "bonk.bar": "Boing!",
+  "bonk.bonker": "Bump!",
+  "bonk.cart": "Oops!",
+  "bonk.swing": "Boof!",
+  "won": "Hooray!",
+  "again": "Again!"
+}

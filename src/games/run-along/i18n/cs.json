@@ -1,1 +1,20 @@
-{ "title": "Běhací hra" }
+{
+  "title": "Hop a bum",
+  "blurb": "Běhej na místě, skákej, dřepni a uhýbej",
+  "copy": "Zamávej rukama!",
+  "run": "Běhej na místě!",
+  "go": "Teď!",
+  "jump": "Vyskoč!",
+  "duck": "Do dřepu!",
+  "left": "Doleva!",
+  "right": "Doprava!",
+  "high": "Ruku nahoru!",
+  "side": "Natáhni ruku!",
+  "bonk.log": "Bum!",
+  "bonk.bar": "Bác!",
+  "bonk.bonker": "Prásk!",
+  "bonk.cart": "Jejda!",
+  "bonk.swing": "Bum!",
+  "won": "Hurá!",
+  "again": "Ještě jednou!"
+}

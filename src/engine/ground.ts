@@ -40,7 +40,8 @@ export function createGround({ area, height, path, wild, maps, scale = { base: 3
         pathShare = smoothstep(0.36, 0.62, vBlend.x - stroke * 0.45);
         vec3 mixed = mix(mix(baseColour, wildColour, wildShare), pathColour, pathShare);
         // Large soft patches hide the repetition.
-        float patches = sin(vPlace.x * 0.31 + 1.3 * sin(vPlace.y * 0.21)) * sin(vPlace.y * 0.27 + 0.8 * sin(vPlace.x * 0.17));
+        // Repeats after 240 metres, for worlds that go round.
+        float patches = sin(vPlace.x * 0.31 + 1.3 * sin(vPlace.y * 0.20944)) * sin(vPlace.y * 0.2618 + 0.8 * sin(vPlace.x * 0.17));
         mixed *= 1.0 + patches * 0.13;
         mixed *= mix(1.0, 0.80, smoothstep(0.02, 0.4, vBlend.x) * (1.0 - pathShare));
         diffuseColor.rgb *= mixed;`)

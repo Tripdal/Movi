@@ -21,7 +21,7 @@ const dummy = new Object3D();
 /** All plants and stones of a world. One draw call per material, simple shapes in the distance, nothing outside of the picture. */
 export class Forest {
   /** Metres up to which the detailed shape is used, and up to which anything is drawn. */
-  reach = { near: 15, far: 90 };
+  reach: { near: number; far: number; /** For things without a simpler shape. */ small?: number } = { near: 15, far: 90 };
   private readonly parts = new Map<string, Map<string, Part>>();
   private readonly materials = new Map<string, MeshStandardMaterial>();
   private readonly copies: Copy[] = [];
@@ -99,14 +99,14 @@ export class Forest {
 
   /** Chooses shapes by distance. Does nothing until the view has moved a little. */
   update(focus: Vector3): void {
-    const { near, far } = this.reach;
-    const key = `${near} ${far}`;
+    const { near, far, small = 42 } = this.reach;
+    const key = `${near} ${far} ${small}`;
     if (this.last.distanceToSquared(focus) < 1.5 && key === this.lastReach) return;
     this.last.copy(focus);
     this.lastReach = key;
     this.copies.forEach((copy, i) => {
       const away = Math.hypot(copy.x - focus.x, copy.z - focus.z);
-      const seen = away < (copy.near === copy.far ? Math.min(far, 42) : far);
+      const seen = away < (copy.near === copy.far ? Math.min(far, small) : far);
       const wanted = away < near ? copy.near : copy.far;
       for (const { mesh, parts, ids } of this.batches) {
         const id = ids[i];

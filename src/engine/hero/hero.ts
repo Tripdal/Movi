@@ -22,6 +22,8 @@ export interface HeroMotion {
   run?: number;
   /** Extra height in metres, for authored jumps. */
   hop?: number;
+  /** Authored ducking, 0 to 1. The deeper one of the child and this one is shown. */
+  duck?: number;
   /** Follow speed per second. High enough to feel direct, low enough to hide jitter. */
   response?: number;
   /** How far a side step moves the hero, in metres per torso length. Null keeps the hero in place. */
@@ -187,7 +189,7 @@ export class Hero {
   }
 
   update(dt: number, state: Readonly<PlayerState>, motion: HeroMotion = {}): void {
-    const { run = 0, hop = 0, response = 26, sideStep = this.unit } = motion;
+    const { run = 0, hop = 0, duck = 0, response = 26, sideStep = this.unit } = motion;
     this.time += dt;
     this.squash = damp(this.squash, 0, 9, dt);
     this.nod = damp(this.nod, 0, 4.5, dt);
@@ -204,7 +206,7 @@ export class Hero {
     this.sideX = follow(this.sideX, !known || sideStep === null ? 0 : (hipsSeen ? hipsX : state.laneX) * sideStep);
     this.lift = follow(this.lift, state.lift * this.unit * 1.15);
     // Without visible hips a duck is shown as a squat. With hips we can tell a squat from a bow.
-    const down = !known ? 0 : hipsSeen ? MathUtils.clamp(-hipsY, 0, 0.8) : state.crouch * 0.72;
+    const down = Math.max(duck * 0.72, !known ? 0 : hipsSeen ? MathUtils.clamp(-hipsY, 0, 0.8) : state.crouch * 0.72);
     const breathing = Math.sin(this.time * 2.2) * 0.0035;
     this.hipY = follow(this.hipY, this.restHip - (down < 0.06 ? 0 : Math.min(down * this.unit, this.restHip * 0.62)) + breathing);
     const height = shouldersY - hipsY;
