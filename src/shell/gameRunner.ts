@@ -76,13 +76,14 @@ export class GameRunner {
 
   async load(): Promise<void> {
     const { createGame } = await this.options.manifest.load!();
-    const { difficulty, calm } = settings.get();
+    const { difficulty, calm, voice } = settings.get();
     const game = await createGame({
       container: this.stage,
       input: this.options.session.tracker,
       audio: this.options.audio,
       difficulty,
       calm,
+      voice,
       quality: QUALITY[this.quality.level],
     });
     if (this.disposed) {

@@ -7,6 +7,12 @@ const HOLD_SECONDS = 1;
 /** Size of the ring around the hand, as an SVG circle length. */
 const RING = 2 * Math.PI * 42;
 
+/** Where a hand points on the screen, 0 to 1 from the top left. The middle is a relaxed raised hand, not a stretched arm. */
+export const handOnScreen = (hand: { x: number; y: number }, side: Side) => ({
+  x: 0.5 + (hand.x - (side === 'right' ? 1 : -1) * 0.25) / 1.6,
+  y: 0.5 - (hand.y - 0.35) / 1.3,
+});
+
 /** Shows where the raised hand is and presses a button when the hand rests on it for a second. */
 export class HandCursor {
   readonly element: HTMLElement;
@@ -34,11 +40,10 @@ export class HandCursor {
     this.element.hidden = hand === null;
     let over: HTMLElement | null = null;
     if (hand) {
-      // The middle of the screen is a relaxed raised hand, not a stretched arm.
-      const side = this.side === 'right' ? 1 : -1;
+      const at = handOnScreen(hand, this.side);
       const k = 1 - Math.exp(-dt * 16);
-      this.x += (0.5 + (hand.x - side * 0.25) / 1.6 - this.x) * k;
-      this.y += (0.5 - (hand.y - 0.35) / 1.3 - this.y) * k;
+      this.x += (at.x - this.x) * k;
+      this.y += (at.y - this.y) * k;
       const x = Math.min(0.99, Math.max(0.01, this.x)) * window.innerWidth;
       const y = Math.min(0.99, Math.max(0.01, this.y)) * window.innerHeight;
       this.element.style.transform = `translate(${x}px, ${y}px)`;

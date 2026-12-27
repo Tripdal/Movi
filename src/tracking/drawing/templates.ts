@@ -29,3 +29,9 @@ export const TEMPLATES: ShapeTemplate[] = [
   shape('heart', corners([0, 0.62], [0.3, 0.88], [0.62, 0.9], [0.86, 0.62], [0.85, 0.2], [0.55, -0.35], [0.14, -0.86], [-0.14, -0.86], [-0.55, -0.35], [-0.85, 0.2], [-0.86, 0.62], [-0.62, 0.9], [-0.3, 0.88], [0, 0.62]), true),
   shape('snake', corners([0.65, 0.8], [0.3, 1], [-0.25, 0.98], [-0.62, 0.68], [-0.5, 0.3], [0, 0.03], [0.5, -0.28], [0.65, -0.65], [0.3, -0.96], [-0.25, -1], [-0.65, -0.78])),
 ];
+
+/** The perfect line of a shape, from -1 to 1, for showing it to the player. */
+export const shapeLine = (id: string): Point[] => {
+  const all = TEMPLATES.filter((s) => s.id === id);
+  return all[id === 'spiral' ? 4 : id === 'circle' ? 1 : 0]?.points ?? [];
+};

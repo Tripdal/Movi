@@ -16,7 +16,8 @@ export class Stage {
     container: HTMLElement,
     private readonly scene: Scene,
     private readonly camera: PerspectiveCamera,
-    private readonly sun: DirectionalLight,
+    /** The light that throws shadows. */
+    public sun: DirectionalLight,
     quality: QualitySettings,
     grade: Grade = GRADES.day,
   ) {

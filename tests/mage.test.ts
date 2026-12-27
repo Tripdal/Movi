@@ -6,7 +6,7 @@ import { QUEST, SPELLS, spellOf, STARTER } from '../src/games/mage/rules/spells'
 import { BUILDINGS, nextPiece, pay, place, type VillageState } from '../src/games/mage/rules/village';
 
 const STILL: BodyNow = { lane: 0, crouch: 0, lift: 0 };
-type Doing = (t: number, battle: Battle) => Partial<BodyNow> | void;
+type Doing = (t: number, battle: Battle) => Partial<BodyNow> | undefined;
 
 function run(battle: Battle, seconds: number, doing: Doing = () => undefined, fps = 60) {
   const events: (BattleEvent & { at: number })[] = [];
@@ -195,7 +195,7 @@ describe('telekinesis', () => {
   });
 
   test('small children catch things from further away and need to aim less', () => {
-    const [far, near]: [number, number, number][] = [[0.75, 0, 1], [2.2, 0.6, 1]];
+    const [far, near]: [[number, number, number], [number, number, number]] = [[0.75, 0, 1], [2.2, 0.6, 1]];
     expect(move(new Lifter([piece()], 'small'), [far, near])).toEqual(['lift', 'place']);
     expect(move(new Lifter([piece()], 'big'), [far])).toEqual([]);
   });

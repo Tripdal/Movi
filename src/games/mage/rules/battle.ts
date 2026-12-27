@@ -76,7 +76,8 @@ export const STEP = 1.1;
 const EARLY = 0.45;
 const LATE = 0.14;
 const AT_ONCE = 3;
-const SLOTS = [0, -1.7, 1.7];
+/** Nobody stands exactly in the middle: the hero would hide them. */
+const SLOTS = [1.05, -1.15, 2.9];
 const ARRIVE = 1.1;
 
 export interface BattleOptions {
@@ -164,7 +165,7 @@ export class Battle {
     const boss = kind === 'boss';
     const slot = SLOTS.find((x) => !this.enemies.some((e) => Math.abs(e.x - x) < 0.9)) ?? 0;
     const enemy: Enemy = {
-      id: this.ids++, kind, life: boss ? this.rules.boss : 1, x: boss ? 0 : slot + (this.random() - 0.5) * 0.4, ahead: boss ? 6.6 : 5.2 + this.random() * 0.8 + (slot === 0 ? 0.5 : 0),
+      id: this.ids++, kind, life: boss ? this.rules.boss : 1, x: boss ? 0 : slot + (this.random() - 0.5) * 0.4, ahead: boss ? 6.6 : 4.5 + this.random() * 0.6 + (slot === 0 ? 0.7 : 0),
       fears: boss ? this.wish(null) : FEARS[kind], arriving: ARRIVE, dizzy: 0,
     };
     this.nextArrival = 0.55;

@@ -1,9 +1,15 @@
-import { Mesh, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer, PCFShadowMap } from 'three';
+import { DirectionalLight, Mesh, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer, PCFShadowMap } from 'three';
 import { Assets } from '../engine/assets';
 import { Grass } from '../engine/grass';
 import { Hero, type Face } from '../engine/hero/hero';
 import { Backdrop, characterLook, EMBERWICK, SUNNY, wind } from '../engine/look';
+import { Particles } from '../engine/fx/particles';
+import { GRADES } from '../engine/grade';
+import { QUALITY, type QualityLevel } from '../engine/quality';
 import { Scatter } from '../engine/scatter';
+import { Stage } from '../engine/stage';
+import { pay, place, type VillageState } from '../games/mage/rules/village';
+import { groundY, roadX, World } from '../games/mage/view/world';
 import { PlayerTracker } from '../tracking/playerTracker';
 import { instantProfile } from '../tracking/calibration';
 import { ARMS, bodyLandmarks, standing, WEBCAM, type BodyPose } from './syntheticBody';
@@ -28,6 +34,7 @@ const POSES: Record<string, (p: BodyPose) => void> = {
 /** `?gallery=mage&pose=up&view=back`. Shows a model in the light of its game. Used for checking the art by eye. */
 export async function showGallery(root: HTMLElement, name: string): Promise<void> {
   const query = new URLSearchParams(location.search);
+  if (name === 'emberwick') return showEmberwick(root, query);
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = true;
@@ -107,4 +114,43 @@ export async function showGallery(root: HTMLElement, name: string): Promise<void
     if (!query.has('still')) requestAnimationFrame(frame);
   };
   frame(last);
+}
+
+/** `?gallery=emberwick&at=26&level=low&built=8`: the road with the hero, without any rules. */
+async function showEmberwick(root: HTMLElement, query: URLSearchParams): Promise<void> {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 400);
+  const quality = QUALITY[(query.get('level') as QualityLevel | null) ?? 'high'];
+  const stage = new Stage(root, scene, camera, new DirectionalLight(), quality, GRADES.evening);
+  const assets = new Assets(stage.renderer);
+  const world = await World.create(scene, stage.renderer, assets, quality);
+  stage.sun = world.backdrop.sun;
+  stage.setQuality(quality);
+  let village: VillageState = { built: [], pieces: 0, quests: 0 };
+  for (let i = 0; i < Number(query.get('built') ?? 0); i++) village = place(village.pieces ? village : pay(village));
+  world.show(village);
+  const hero = new Hero(await assets.model('hero-mage'), 'away');
+  for (const m of hero.materials) characterLook(m);
+  scene.add(hero.root);
+  const particles = new Particles(scene);
+  const z = -Number(query.get('at') ?? 0);
+  hero.root.position.set(roadX(z), groundY(roadX(z), z), z);
+  const [side, up, back] = (query.get('eye') ?? '0,2.1,4.4').split(',').map(Number) as [number, number, number];
+  const eye = new Vector3(roadX(z) + side, groundY(roadX(z), z) + up, z + back);
+  camera.position.copy(eye);
+  camera.lookAt(roadX(z - 6) * 0.6 + roadX(z) * 0.4 + side * 0.4, 0.95, z - 4);
+  stage.onResize = (h) => particles.resize(h, camera.fov);
+  stage.resize(innerWidth, innerHeight);
+  const tracker = new PlayerTracker();
+  tracker.setProfile(instantProfile({ t: 0, aspect: WEBCAM.aspect, poses: [bodyLandmarks(standing(1.25))] }));
+  for (let i = 0; i < 60; i++) {
+    tracker.process({ t: i * 33, aspect: WEBCAM.aspect, poses: [bodyLandmarks(standing(1.25))] });
+    hero.update(1 / 30, tracker.state);
+    world.update(1 / 30, new Vector3(roadX(z), 0, z - 2), hero.root.position, particles);
+    particles.update(1 / 30);
+  }
+  stage.renderer.info.autoReset = false;
+  stage.render();
+  root.dataset.ready = String(stage.renderer.info.render.triangles);
+  root.dataset.calls = String(stage.renderer.info.render.calls);
 }

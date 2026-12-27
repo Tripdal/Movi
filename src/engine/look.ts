@@ -147,6 +147,9 @@ const PLACE = `
   #ifdef USE_INSTANCING
     rootPlace = instanceMatrix * rootPlace;
   #endif
+  #ifdef USE_BATCHING
+    rootPlace = batchingMatrix * rootPlace;
+  #endif
   rootPlace = modelMatrix * rootPlace;`;
 
 /** Leaves: soft light from all sides, light shining through, and wind. */

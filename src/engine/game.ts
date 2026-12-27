@@ -31,6 +31,8 @@ export interface GameContext {
   difficulty: Difficulty;
   /** Calmer effects: less movement, no flashes. */
   calm: boolean;
+  /** Hints may be spoken. */
+  voice: boolean;
   quality: QualitySettings;
 }
 

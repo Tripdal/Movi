@@ -96,7 +96,7 @@ def leaf_picture(name, dark, middle, light, accent, shape='oak', seed=1, count=9
     return path
 
 
-def cards(name, blobs, per, size, mat, seed=1, low=0.0, top=1.0, tint_low='#5f6f8f', tint_top='#ffffff'):
+def cards(name, blobs, per, size, mat, seed=1, low=0.0, top=1.0, tint_low='#8a93a4', tint_top='#ffffff'):
     """Leaf clusters around soft balls. Normals point away from the crown, so the light falls on it as on one soft shape."""
     rng = np.random.default_rng(seed)
     v, n, c, uv, f = [], [], [], [], []
@@ -147,7 +147,7 @@ def painted(lowest, highest, dark='#6b5f86', light='#ffffff'):
     return colour
 
 
-def oak(name, seed, height=4.2, lean=0.25, triangles=2600, leaf='ember'):
+def oak(name, seed, height=4.2, lean=0.25, triangles=1900, leaf='ember', far=False):
     """An old crooked tree: wide roots, a bent trunk and heavy arms that carry the crown."""
     rng = np.random.default_rng(seed)
     f = Field((-1.9, -1.9, -0.15), (1.9, 1.9, height * 0.92), 0.034)
@@ -174,13 +174,13 @@ def oak(name, seed, height=4.2, lean=0.25, triangles=2600, leaf='ember'):
     blobs = [(tuple(e + V(0, 0, 0.18)), rng.uniform(0.66, 0.90)) for e in ends]
     blobs += [(tuple(top + V(0.05, 0.05, height * 0.30)), 0.98), (tuple(top + V(-0.35, 0.3, height * 0.17)), 0.80), (tuple(top + V(0.45, -0.25, height * 0.19)), 0.78)]
     low, high = min(b[0][2] - b[1] for b in blobs), max(b[0][2] + b[1] for b in blobs)
-    leaves = cards(f'{name}_leaves', blobs, 26, 0.40, leaf_mat(leaf), seed, low, high)
+    leaves = cards(f'{name}_leaves', blobs, 11 if far else 26, 0.60 if far else 0.40, leaf_mat(leaf), seed, low, high)
     core = Field((-2.6, -2.6, height * 0.35), (2.6, 2.6, height * 1.25), 0.07)
     for c, r in blobs:
         core.add(ball(c, r * 0.66), 0.25)
     core.displace(lambda p: 0.05 * noise(p, 5, seed))
-    dark = {'ember': '#33502f', 'autumn': '#7a3f22'}[leaf]
-    inner = st.sculpted(f'{name}_core', core, st.material('leafCore', roughness=1), 500, painted(low, high, '#1d2b33', dark))
+    dark = {'ember': ('#3d5236', '#6d8a42'), 'autumn': ('#7a4030', '#d07c36')}[leaf]
+    inner = st.sculpted(f'{name}_core', core, st.material('leafCore', roughness=1), 150 if far else 420, painted(low, high, *dark))
     return [trunk, leaves, inner]
 
 
@@ -204,7 +204,7 @@ def bush(name, seed, leaf='bush'):
     for c, r in blobs:
         core.add(ball(c, r * 0.68), 0.1)
     return [cards(f'{name}_leaves', blobs, 46, 0.19, leaf_mat(leaf), seed, -0.05, 0.7),
-            st.sculpted(f'{name}_core', core, st.material('leafCore', roughness=1), 260, painted(-0.1, 0.7, '#1d2b33', '#38552f'))]
+            st.sculpted(f'{name}_core', core, st.material('leafCore', roughness=1), 200, painted(-0.1, 0.7, *{'bush': ('#3a5a3c', '#6f9a4a'), 'ember': ('#3d5236', '#6d8a42')}[leaf]))]
 
 
 def rock(name, seed, size=(0.7, 0.55, 0.5), triangles=900):
@@ -301,13 +301,15 @@ def stump(name):
         c = painted(-0.1, 0.5, '#77698f')(v)
         c[ring_t] = st.linear('#ffe2b0') * 1.7
         return c
-    return [tube_uv(st.sculpted(name, f, bark_mat(), 1300, colour), 1.0)]
+    return [tube_uv(st.sculpted(name, f, bark_mat(), 800, colour), 1.0)]
 
 
 ITEMS = {
-    'oak-a': lambda: oak('oak-a', 3), 'oak-b': lambda: oak('oak-b', 8, 5.2, -0.35), 'oak-c': lambda: oak('oak-c', 12, 3.6, 0.15, 2200, 'autumn'),
+    'oak-a': lambda: oak('oak-a', 3), 'oak-b': lambda: oak('oak-b', 8, 5.2, -0.35), 'oak-c': lambda: oak('oak-c', 12, 3.6, 0.15, 1700, 'autumn'),
+    'oak-a-far': lambda: oak('oak-a-far', 3, triangles=420, far=True), 'oak-b-far': lambda: oak('oak-b-far', 8, 5.2, -0.35, 420, far=True),
+    'oak-c-far': lambda: oak('oak-c-far', 12, 3.6, 0.15, 420, 'autumn', True),
     'bush-a': lambda: bush('bush-a', 2), 'bush-b': lambda: bush('bush-b', 6, 'ember'),
-    'rock-a': lambda: rock('rock-a', 2), 'rock-b': lambda: rock('rock-b', 5, (0.45, 0.6, 0.85)), 'rock-c': lambda: rock('rock-c', 9, (1.1, 0.8, 0.45), 1100),
+    'rock-a': lambda: rock('rock-a', 2, triangles=560), 'rock-b': lambda: rock('rock-b', 5, (0.45, 0.6, 0.85), 560), 'rock-c': lambda: rock('rock-c', 9, (1.1, 0.8, 0.45), 700),
     'mushroom': lambda: mushroom('mushroom', 1),
     'flowers-a': lambda: flowers('flowers-a', 1, '#fff3e4'), 'flowers-b': lambda: flowers('flowers-b', 4, '#b58cf0'), 'flowers-c': lambda: flowers('flowers-c', 7, '#ff8f6e'),
     'stump': lambda: stump('stump'),

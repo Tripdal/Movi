@@ -15,13 +15,25 @@ export type SoundName =
   | 'lost'
   | 'found';
 
-interface Tone {
+export interface Tone {
   from: number;
   to?: number;
   at?: number;
   length: number;
   volume: number;
   shape?: OscillatorType;
+  /** Seconds until it is loud. */
+  attack?: number;
+}
+
+export interface Noise {
+  from: number;
+  to?: number;
+  at?: number;
+  length: number;
+  volume: number;
+  /** Narrow is a whistle, wide is wind. */
+  narrow?: number;
 }
 
 /** Every sound is made here from oscillators and noise. Nothing is downloaded and nothing needs a licence. */
@@ -58,6 +70,11 @@ export class AudioEngine {
     if (this.context.state === 'suspended') void this.context.resume();
   }
 
+  /** The clock of the sound card, or null while sound is not allowed yet. */
+  get now(): number | null {
+    return this.context && this.context.state === 'running' && this.volume > 0 ? this.context.currentTime : null;
+  }
+
   setVolume(volume: number): void {
     this.volume = volume;
     if (this.master) this.master.gain.value = volume;
@@ -69,22 +86,22 @@ export class AudioEngine {
       case 'jump':
         this.tone({ from: 260, to: 780, length: 0.22, volume: 0.32, shape: 'triangle' });
         this.tone({ from: 520, to: 1560, length: 0.18, volume: 0.1 });
-        this.noise(0.08, 900, 2600, 0.12);
+        this.noise({ from: 900, to: 2600, length: 0.08, volume: 0.12 });
         break;
       case 'duck':
         this.tone({ from: 420, to: 130, length: 0.24, volume: 0.34, shape: 'triangle' });
-        this.noise(0.12, 700, 250, 0.16);
+        this.noise({ from: 700, to: 250, length: 0.12, volume: 0.16 });
         break;
       case 'dodge':
-        this.noise(0.24, 500, 2400, 0.4);
+        this.noise({ from: 500, to: 2400, length: 0.24, volume: 0.4 });
         this.tone({ from: 330, to: 440, length: 0.12, volume: 0.12 });
         break;
       case 'swing':
-        this.noise(0.18, 900, 4200, 0.38);
+        this.noise({ from: 900, to: 4200, length: 0.18, volume: 0.38 });
         break;
       case 'push':
         this.tone({ from: 150, to: 48, length: 0.34, volume: 0.6 });
-        this.noise(0.3, 1800, 200, 0.4);
+        this.noise({ from: 1800, to: 200, length: 0.3, volume: 0.4 });
         this.tone({ from: 660, to: 330, length: 0.2, volume: 0.08, shape: 'triangle' });
         break;
       case 'handsUp':
@@ -93,7 +110,7 @@ export class AudioEngine {
         );
         break;
       case 'step':
-        this.noise(0.05, 420, 160, 0.16);
+        this.noise({ from: 420, to: 160, length: 0.05, volume: 0.16 });
         this.tone({ from: 120, to: 70, length: 0.06, volume: 0.14 });
         break;
       case 'hover':
@@ -134,7 +151,8 @@ export class AudioEngine {
     speechSynthesis.speak(speech);
   }
 
-  private tone({ from, to = from, at = 0, length, volume, shape = 'sine' }: Tone): void {
+  /** One note, or a slide from one pitch to another. Games build their own sounds from tones and noise. */
+  tone({ from, to = from, at = 0, length, volume, shape = 'sine', attack = 0.008 }: Tone): void {
     const { context, master, echo } = this;
     if (!context || !master || !echo) return;
     const start = context.currentTime + at;
@@ -144,7 +162,7 @@ export class AudioEngine {
     oscillator.frequency.exponentialRampToValueAtTime(to, start + length);
     const gain = context.createGain();
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(volume, start + 0.008);
+    gain.gain.exponentialRampToValueAtTime(volume, start + Math.min(attack, length * 0.8));
     gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
     oscillator.connect(gain);
     gain.connect(master);
@@ -154,15 +172,15 @@ export class AudioEngine {
   }
 
   /** Filtered noise that sweeps from one pitch to another: whooshes, dust and impacts. */
-  private noise(length: number, from: number, to: number, volume: number): void {
+  noise({ from, to = from, at = 0, length, volume, narrow = 1.1 }: Noise): void {
     const { context, master, echo } = this;
     if (!context || !master || !echo) return;
-    const start = context.currentTime;
+    const start = context.currentTime + at;
     const source = context.createBufferSource();
     source.buffer = this.noiseBuffer;
     const filter = context.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.Q.value = 1.1;
+    filter.Q.value = narrow;
     filter.frequency.setValueAtTime(from, start);
     filter.frequency.exponentialRampToValueAtTime(to, start + length);
     const gain = context.createGain();

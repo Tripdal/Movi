@@ -8,6 +8,8 @@ export interface GrassOptions {
   grows: (x: number, z: number, random: () => number) => number | false;
   height: (x: number, z: number) => number;
   area: { x: [number, number]; z: [number, number] };
+  /** Moves the meadow sideways along a winding road. */
+  bend?: (z: number) => number;
   root: string;
   tip: [string, string];
   blade?: number;
@@ -52,9 +54,12 @@ export class Grass {
   /** The place where grass is pushed aside: x, z and strength. */
   readonly press = { value: [0, 0, 0] as number[] };
   private readonly total: number;
+  /** Middle along z. */
+  readonly middle: number;
 
-  constructor({ count, grows, height, area, root, tip, blade = 0.24, seed = 7 }: GrassOptions) {
+  constructor({ count, grows, height, area, root, tip, blade = 0.24, seed = 7, bend = () => 0 }: GrassOptions) {
     const random = seeded(seed);
+    this.middle = (area.z[0] + area.z[1]) / 2;
     const material = new MeshStandardMaterial({ roughness: 1, side: 2, envMapIntensity: 0.8 });
     const [low, a, b] = [new Color(root), new Color(tip[0]), new Color(tip[1])];
     material.onBeforeCompile = (shader) => {
@@ -91,8 +96,8 @@ export class Grass {
     const colour = new Color();
     let made = 0;
     for (let tries = 0; made < count && tries < count * 6; tries++) {
-      const x = area.x[0] + random() * (area.x[1] - area.x[0]);
       const z = area.z[0] + random() * (area.z[1] - area.z[0]);
+      const x = bend(z) + area.x[0] + random() * (area.x[1] - area.x[0]);
       const size = grows(x, z, random);
       if (size === false) continue;
       dummy.position.set(x, height(x, z) - 0.01, z);

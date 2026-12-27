@@ -10,3 +10,5 @@ export type {
   Side,
   SwingDirection,
 } from './playerInput';
+export { shapeLine } from './drawing/templates';
+export type { Point } from './drawing/recogniser';

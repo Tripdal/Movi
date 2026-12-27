@@ -1,1 +1,24 @@
-{ "title": "The mage game" }
+{
+  "title": "Emberwick",
+  "blurb": "Draw spells in the air and rebuild the village",
+  "wake": "Wave a hand!",
+  "lift": "Hold your hand on it",
+  "carry": "Take it to the glowing place",
+  "draw.shield": "Draw a circle!",
+  "draw.lightning": "Draw a lightning bolt!",
+  "draw.fire": "Draw a triangle!",
+  "draw.meteor": "Draw a spiral!",
+  "draw.wind": "Draw a V!",
+  "duck": "Duck!",
+  "aside": "Step aside!",
+  "again": "Almost! Once more",
+  "who": "Who are you today?",
+  "mage": "Mage",
+  "quest": "To the forest!",
+  "stay": "Stay in the village",
+  "boss": "Old Grumble wants to keep the roof!",
+  "friend": "He gives everything back!",
+  "won": "Well done!",
+  "done": "The house is ready!",
+  "home": "Back to the village"
+}

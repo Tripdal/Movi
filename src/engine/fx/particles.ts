@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, NormalBlending, Points, ShaderMaterial, Vector3, type ColorRepresentation, type Group,
+  AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, NormalBlending, Points, ShaderMaterial, Vector3, type ColorRepresentation, type Object3D,
 } from 'three';
 import { SPRITES, spriteTexture, type SpriteName } from './sprites';
 
@@ -153,7 +153,7 @@ export class Particles {
   amount = 1;
   private t = 0;
 
-  constructor(parent: Group | { add: (...o: Points[]) => unknown }) {
+  constructor(parent: { add: (...o: Object3D[]) => unknown }) {
     parent.add(this.solids.points, this.lights.points);
   }
 

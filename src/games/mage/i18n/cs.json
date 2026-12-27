@@ -1,1 +1,24 @@
-{ "title": "Hra na mágy" }
+{
+  "title": "Emberwick",
+  "blurb": "Kresli kouzla ve vzduchu a postav vesnici znovu",
+  "wake": "Zamávej rukou!",
+  "lift": "Podrž na tom ruku",
+  "carry": "Přenes to na zářící místo",
+  "draw.shield": "Nakresli kruh!",
+  "draw.lightning": "Nakresli blesk!",
+  "draw.fire": "Nakresli trojúhelník!",
+  "draw.meteor": "Nakresli spirálu!",
+  "draw.wind": "Nakresli véčko!",
+  "duck": "K zemi!",
+  "aside": "Uhni!",
+  "again": "Skoro! Ještě jednou",
+  "who": "Kdo jsi dneska?",
+  "mage": "Mág",
+  "quest": "Do lesa!",
+  "stay": "Zůstat ve vesnici",
+  "boss": "Starý Bručoun nechce vrátit střechu!",
+  "friend": "Všechno vrací!",
+  "won": "Paráda!",
+  "done": "Dům je hotový!",
+  "home": "Zpátky do vesnice"
+}

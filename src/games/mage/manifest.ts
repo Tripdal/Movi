@@ -11,4 +11,5 @@ export const manifest: GameManifest = {
   poster,
   colour: '#1c3b5e',
   tracking: { hands: true },
+  load: () => import('./game'),
 };
