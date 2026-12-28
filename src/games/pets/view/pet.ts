@@ -1,17 +1,18 @@
-import { Euler, Group, MathUtils, type Mesh, type MeshStandardMaterial, Quaternion, type Ray, type SkinnedMesh, Vector3 } from 'three';
+import { type BufferAttribute, Euler, Group, MathUtils, type Mesh, type MeshStandardMaterial, Quaternion, type Ray, type SkinnedMesh, Vector3 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { addRest, Fur } from '../../../engine/fur';
 import { Rig } from '../../../engine/hero/rig';
 import { characterLook } from '../../../engine/look';
 import { Spring } from '../../../engine/spring';
 import { damp } from '../../../engine/stage';
+import { thinned } from '../../../engine/thin';
 import type { PetKind } from '../rules/pets';
 
 export type Face = 'smile' | 'happy' | 'oh' | 'chew' | 'lick' | 'joy' | 'sleep' | 'smirk';
 const MOUTHS: Face[] = ['smile', 'happy', 'oh', 'chew', 'lick', 'joy', 'sleep', 'smirk'];
 const EYES: Record<Face, { blink: number; happy: number; angry: number }> = {
-  smile: { blink: 0, happy: 0, angry: 0 }, happy: { blink: 0, happy: 0.55, angry: 0 }, oh: { blink: 0, happy: 0, angry: 0 }, chew: { blink: 0.1, happy: 0.7, angry: 0 },
-  lick: { blink: 0, happy: 0.4, angry: 0 }, joy: { blink: 0, happy: 0.35, angry: 0 }, sleep: { blink: 1, happy: 0, angry: 0 }, smirk: { blink: 0, happy: 0.15, angry: 0.5 },
+  smile: { blink: 0, happy: 0, angry: 0 }, happy: { blink: 0, happy: 0.25, angry: 0 }, oh: { blink: 0, happy: 0, angry: 0 }, chew: { blink: 0.05, happy: 0.35, angry: 0 },
+  lick: { blink: 0, happy: 0.2, angry: 0 }, joy: { blink: 0, happy: 0.35, angry: 0 }, sleep: { blink: 1, happy: 0, angry: 0 }, smirk: { blink: 0, happy: 0.15, angry: 0.5 },
 };
 
 /** All angles in radians. `tilt` lifts the front, legs swing forwards, `head` nods down. */
@@ -121,6 +122,11 @@ export class Pet {
   private roll = 0;
   private wing = 0;
 
+  private readonly body: SkinnedMesh;
+  private readonly full: BufferAttribute;
+  private thin: Promise<BufferAttribute> | null = null;
+  private light = false;
+
   constructor(source: GLTF, readonly kind: PetKind, most: number) {
     const model = source.scene;
     this.isOwl = kind.id === 'owl';
@@ -154,10 +160,21 @@ export class Pet {
     this.rig.freeze();
     const at = (name: string) => this.rig.restPlace(name);
     this.rest = { hips: at('hips'), chest: at('chest'), head: at('head'), frontReach: at('frontR').z - at('hips').z, middle: (at('hips').y + at('chest').y) / 2 };
+    this.body = body;
+    this.full = body.geometry.index!;
     this.zones = this.measure(body);
     this.fur = new Fur(body, { length: kind.fur, most });
     this.root.add(this.crown, this.teeth);
     this.update(0);
+  }
+
+  /** For weak machines: fewer triangles and no shadow for each single spine. */
+  async simple(on: boolean): Promise<void> {
+    this.light = on;
+    this.root.traverse((o) => o.name === 'spines' && (o.castShadow = !on));
+    if (on) this.thin ??= thinned(this.body.geometry, 0.4);
+    const index = on ? await this.thin! : this.full;
+    if (this.light === on) this.body.geometry.setIndex(index);
   }
 
   /** Finds balls around head, chest and hips, the top of the head and the tip of the muzzle, from the model itself. */

@@ -496,9 +496,9 @@ function* bubbles(g: Garden): Script {
     g.aim = all[0]?.mesh.position ?? null;
     if (next < 0 && all.length < most) {
       next = popped + all.length < 4 ? 0.12 : 0.4;
-      const size = 0.085 + g.random() * (g.difficulty === 'big' ? 0.035 : 0.06);
+      const size = 0.1 + g.random() * (g.difficulty === 'big' ? 0.04 : 0.07);
       const side = g.random() < 0.5 ? -1 : 1;
-      const bubble = new Bubble(new Vector3(side * (0.28 + g.random() * 0.85), 0.1 + g.random() * 0.35, 0.15 + g.random() * 0.5), size);
+      const bubble = new Bubble(new Vector3(side * (0.26 + g.random() * 0.46), 0.1 + g.random() * 0.35, 0.15 + g.random() * 0.5), size);
       all.push(bubble);
       g.add(bubble.mesh);
     }
@@ -507,7 +507,7 @@ function* bubbles(g: Garden): Script {
       if (hands.all.some((h) => h.seen && hands.distance(h, b.mesh.position) < 0.06 + b.size * 0.4)) {
         quiet = 0;
         pop(b);
-      } else if (b.mesh.position.y > 1.55) {
+      } else if (b.mesh.position.y > 1.3) {
         all = all.filter((o) => o !== b);
         g.remove(b.mesh);
       }

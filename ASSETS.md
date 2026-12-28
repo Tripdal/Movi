@@ -39,10 +39,11 @@ The download script takes them from the public Poly Haven API, no login needed.
 
 ## Made here
 
-- All 3D models: hero, Gloomlings, boss, magic sword, wand, dagger, village, trees, plants, hurdles, windmill, balloons.
+- All 3D models: hero, Gloomlings, boss, magic sword, wand, dagger, village, trees, plants, hurdles, windmill, balloons,
+  six pets, the glove, and the food, toys, hats, basket and tub of Tumbletails.
   Modelled, painted, rigged and exported by the Blender scripts in `art/scripts`. No model from anywhere else is used.
 - Leaves, faces, eyes, signs, particles and icons: drawn by our scripts or in code.
-- Home screen landscape. The three game pictures on it are taken from the games.
+- Home screen landscape. The four game pictures on it are taken from the games.
 - All sounds and music: synthesised in the browser (`src/engine/audio.ts`, `src/engine/music.ts` and the games).
 
 ## Rebuilding the art

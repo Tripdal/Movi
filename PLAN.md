@@ -60,7 +60,7 @@ This file holds the architecture, the assumptions and the risks. `CLAUDE.md` hol
 4. The first milestones have one player at a time.
 5. "Dodge" counts for both a quick lean and a quick side step.
 6. When the knees are hidden, any steady bounce of the body counts as running. That is generous on purpose.
-7. Titles in use: **Emberwick** and **Dash & Bonk**. Hero: Pim. All cheap to rename, because they are only text.
+7. Titles in use: **Emberwick**, **Dash & Bonk** and **Tumbletails**. Hero: Pim. All cheap to rename, because they are only text.
 8. The working name of the platform is "Movi", from the repository.
 
 ## Three biggest technical risks
@@ -94,6 +94,7 @@ first guesses. Each one is a single value or setting, listed under "To be decide
 | M5 | Battle mage: sword tracking, swings, blocks, close-up enemies |
 | M6 | Shadow: sneaking, sidesteps, daggers. Spellbook with more spells, up to 5 equipped |
 | M7 | Performance, sound, balancing, loading, error states, final art pass, licence check, rule check |
+| Tumbletails | Asked for on 28 December 2026: six pets, an in-game hand that follows the child's hand, eight things to do together, hats to unlock |
 
 ### What differs from the first brief
 

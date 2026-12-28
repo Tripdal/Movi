@@ -1,6 +1,7 @@
 import type { AudioEngine } from '../engine/audio';
 import { BreakClock } from '../engine/breakClock';
 import { button, el } from '../engine/dom';
+import { frameTime } from '../engine/frameTime';
 import type { Game, GameManifest } from '../engine/game';
 import { HandCursor } from '../engine/handCursor';
 import { t } from '../engine/i18n';
@@ -202,12 +203,10 @@ export class GameRunner {
 
   private frame = (now: number) => {
     this.request = requestAnimationFrame(this.frame);
-    const frameMs = now - this.last;
+    // Motion takes small steps. Waiting for a person follows the real clock, or it would drag on a slow computer.
+    const { ms: frameMs, step: dt, real: realDt } = frameTime(now, this.last);
     this.last = now;
     if (frameMs > 0) this.fps += (1000 / frameMs - this.fps) * 0.05;
-    // Motion takes small steps. Waiting for a person follows the real clock, or it would drag on a slow computer.
-    const dt = Math.min(0.1, frameMs / 1000);
-    const realDt = Math.min(0.5, frameMs / 1000);
 
     if (this.phase === 'countdown') {
       const before = Math.ceil(this.countdown);

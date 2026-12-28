@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, Box3, Color, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Scene, ShaderMaterial, SphereGeometry, Vector3, type MeshStandardMaterial, type Object3D, type Texture, type WebGLRenderer,
+  Box3, Color, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Scene, ShaderMaterial, SphereGeometry, Vector3, type MeshStandardMaterial, type Object3D, type Texture, type WebGLRenderer,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { characterLook } from '../../../engine/look';
@@ -87,10 +87,10 @@ export class Bubble {
         float edge = 1.0 - clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0);
         vec3 film = 0.5 + 0.5 * cos(6.283 * (edge * 1.6 + vP.y * 0.35 + sin(vP.x * 2.0 + time * 0.5) * 0.15 + vec3(0.0, 0.33, 0.67)));
         float shine = smoothstep(0.955, 0.985, dot(normalize(vN), normalize(vec3(-0.45, 0.62, 0.64)))) + 0.55 * smoothstep(0.975, 0.99, dot(normalize(vN), normalize(vec3(0.5, -0.5, 0.7))));
-        gl_FragColor = vec4(mix(vec3(1.0, 0.95, 0.85), film, 0.75) * (0.10 + 1.15 * pow(edge, 2.4)) + shine, 1.0);
+        gl_FragColor = vec4(mix(vec3(1.0, 0.98, 0.95), film, 0.55) * 1.15 + shine, clamp(0.16 + 0.95 * pow(edge, 1.7) + shine, 0.0, 1.0));
         #include <colorspace_fragment>
       }`,
-    transparent: true, depthWrite: false, blending: AdditiveBlending,
+    transparent: true, depthWrite: false,
   });
   readonly mesh = new Mesh(Bubble.shape, Bubble.look);
   readonly drift = new Vector3();

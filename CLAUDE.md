@@ -17,7 +17,7 @@ feeling wins. The second promise is that it looks stunning.
 | `npm run art` | Rebuilds all models and surfaces with Blender (about 4 minutes). `npm run art -- dash` only one part |
 | `npm run eval -- recordings/*.json` | Detection numbers for real recordings with the current gesture code |
 
-`?gallery=…` shows single models (developer tool). Address options: `?sim` keyboard play, `?sim&setup` with calibration, `?debug` debug overlay, `?model=lite` or `full`,
+`?gallery=…` shows single models (developer tool), `?gallery=pets&pose=sleep&face=sleep&only=owl` the pets. Address options: `?sim` keyboard play, `?sim&setup` with calibration, `?debug` debug overlay, `?model=lite` or `full`,
 `?people=1` to `3`. The key **D** opens the debug overlay at any time. It lists the keys of the simulated body, records,
 runs the guided test and replays files.
 
@@ -65,7 +65,8 @@ Gesture thresholds: `JUMP`, `DUCK`, `DODGE` in `bodyGestures.ts`, `SWING`, `PUSH
 run detection in `runDetector.ts`, smoothing in `poseSmoother.ts`, drift in `neutralPose.ts`.
 Drawing: `DRAWING` in `airDrawing.ts`, `RECOGNISER` in `recogniser.ts`. Props: `LIGHT` in `light.ts`, `BLADE` in `blade.ts`.
 Sword: `SWORD` in `airSword.ts`. Emberwick: `RULES` in `battle.ts`, `REACH` in `lifter.ts`. Dash & Bonk: `COURSE` in `course.ts`,
-`RULES` in `run.ts`, `STEERING` in `moves.ts`. Graphics levels: `QUALITY` in `quality.ts`.
+`RULES` in `run.ts`, `STEERING` in `moves.ts`. Tumbletails: `CARE` in `care.ts`, visit lengths in `visit.ts`,
+views and fur layers in `game.ts`. Graphics levels: `QUALITY` in `quality.ts`.
 
 Browser tests use `drawLess` (every 15th picture), because test machines have no graphics card. They say nothing about speed.
 

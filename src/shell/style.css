@@ -51,16 +51,17 @@ svg { display: block; }
 /* Home */
 .landscape { position: absolute; inset: 0; }
 .landscape svg { width: 100%; height: 100%; }
-.home { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: calc(var(--u) * 5) calc(var(--u) * 6); }
+.home { display: grid; grid-template: auto 1fr auto / minmax(0, 1fr); justify-items: center; padding: calc(var(--u) * 5) calc(var(--u) * 5); }
 .home > *:not(.landscape) { position: relative; }
 .home header { text-align: center; }
 .home h1 { font-size: calc(var(--u) * 17); letter-spacing: -0.05em; line-height: 0.85; }
 .home header p { margin-top: calc(var(--u) * 1); font-size: calc(var(--u) * 4); }
-.posters { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 5); }
+.posters { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 3.6); width: 100%; }
 .poster {
   display: flex;
   flex-direction: column;
-  width: calc(var(--u) * 41);
+  flex: 0 1 calc(var(--u) * 41);
+  min-width: 0;
   padding: calc(var(--u) * 1.4);
   border-radius: calc(var(--u) * 4);
   background: var(--paper);
@@ -68,15 +69,15 @@ svg { display: block; }
   text-align: left;
   transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
-.poster:nth-child(1) { rotate: -1.6deg; }
-.poster:nth-child(3) { rotate: 1.6deg; }
+.poster:nth-child(4n + 1) { rotate: -1.6deg; }
+.poster:nth-child(4n + 3) { rotate: 1.6deg; }
 .poster:not(:disabled):is(:hover, :focus-visible) { transform: translateY(calc(var(--u) * -1.5)) scale(1.03); }
 .poster .art { display: block; aspect-ratio: 4 / 3.7; border-radius: calc(var(--u) * 2.8); overflow: hidden; background: var(--poster); }
 .poster .art img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .poster .label { display: grid; padding: calc(var(--u) * 1.2) calc(var(--u) * 1.2) calc(var(--u) * 0.4); }
 .poster strong { font-size: calc(var(--u) * 4.3); font-weight: 800; line-height: 1.05; }
 .poster .label span { font-size: calc(var(--u) * 3); color: #50687a; }
-.poster.soon { cursor: default; width: calc(var(--u) * 34); }
+.poster.soon { cursor: default; flex-basis: calc(var(--u) * 34); }
 .poster.soon .art { filter: saturate(0.55) brightness(0.93); }
 .home nav { display: flex; gap: calc(var(--u) * 2.5); }
 

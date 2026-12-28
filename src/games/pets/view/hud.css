@@ -23,7 +23,7 @@
 .garden .moves span { width: calc(var(--u) * 11.5); padding: calc(var(--u) * 1.4); border-radius: 50%; color: #fff6e2; background: rgb(28 20 52 / 0.72); box-shadow: 0 0 0 calc(var(--u) * 0.5) #f6dfae; }
 .garden .moves .done { color: #fff; background: #ff5a5f; box-shadow: 0 0 0 calc(var(--u) * 0.7) #fff; }
 
-.garden .cheer { position: absolute; left: 50%; top: 27%; transform: translate(-50%, -50%); font-size: calc(var(--u) * 11); font-weight: 900; color: #ffcf5a; -webkit-text-stroke: calc(var(--u) * 1.6) var(--night); paint-order: stroke fill; opacity: 0; white-space: nowrap; }
+.garden .cheer { position: absolute; left: 50%; top: 17%; transform: translate(-50%, -50%); font-size: calc(var(--u) * 11); font-weight: 900; color: #ffcf5a; -webkit-text-stroke: calc(var(--u) * 1.6) var(--night); paint-order: stroke fill; opacity: 0; white-space: nowrap; }
 
 .garden .friends { position: absolute; inset: 0; pointer-events: auto; }
 .garden .friends h2 { position: absolute; left: 50%; top: calc(var(--u) * 9); translate: -50% 0; font-size: calc(var(--u) * 7.5); white-space: nowrap; }

@@ -37,7 +37,7 @@ const VIEWS: Record<ViewName, [eye: [number, number, number], look: [number, num
   all: [[0, 0.86, 3.75], [0, 0.42, -0.2]],
   close: [[0, 0.62, 1.5], [0.03, 0.36, -0.15]],
   above: [[0, 0.8, 2.1], [0, 0.34, 0]],
-  wide: [[0, 0.82, 2.45], [0, 0.46, -0.3]],
+  wide: [[0, 0.72, 2.0], [0, 0.44, -0.3]],
   night: [[-0.2, 0.78, 1.75], [0.2, 0.33, -0.15]],
 };
 const FOV = 36;
@@ -58,6 +58,8 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
   stage.sun = world.backdrop.sun;
   const pets = models.map((model, i) => new Pet(model, PETS[i]!, quality.level === 'low' ? 1 : FUR_LAYERS.high.alone));
   scene.add(...pets.map((p) => p.root));
+  const simple = (on: boolean) => Promise.all(pets.map((p) => p.simple(on)));
+  await simple(quality.level === 'low');
   const things = new Things(thingModel);
   const hands = new Hands(scene, handModel, input, camera);
   const crate = village.scene.getObjectByName('crate')!.clone();
@@ -373,6 +375,7 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
       stage.setQuality(next);
       world.setQuality(next);
       layers = FUR_LAYERS[next.level];
+      void simple(next.level === 'low');
       for (const pet of pets) pet.fur.layers = pet === current && !choosing ? layers.alone : layers.many;
       particles.amount = next.particles * (calm ? 0.6 : 1);
     },

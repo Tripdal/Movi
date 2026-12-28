@@ -128,3 +128,13 @@ test('settings are remembered and the language changes at once', async ({ page }
   await page.reload();
   await expect(page.locator('[data-id="settings"]')).toHaveText('Nastavení');
 });
+
+for (const [width, height] of [[1920, 1080], [1024, 768], [1366, 768]] as const) {
+  test(`every game card is completely in the picture at ${width} x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('./?sim');
+    const cards = page.locator('[data-id^="game-"]');
+    await expect(cards.first()).toBeVisible();
+    for (const card of await cards.all()) await expect(card).toBeInViewport({ ratio: 1 });
+  });
+}

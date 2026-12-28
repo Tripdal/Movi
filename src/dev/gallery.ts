@@ -190,7 +190,6 @@ async function showPets(root: HTMLElement, query: URLSearchParams): Promise<void
     if (query.has('hand')) pet.touchFur(0, new Vector3(pet.root.position.x, 0.45, 0.2), new Vector3(1, 0, 0));
     pet.fur.layers = Number(query.get('layers') ?? 16);
     scene.add(pet.root);
-    Object.assign(window, { pet, again: () => stage.render() });
     return pet;
   }));
   const [height, distance] = [Number(query.get('height') ?? 0.3), Number(query.get('distance') ?? (only ? 1.9 : 3.4))];

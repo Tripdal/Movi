@@ -273,6 +273,8 @@ def legs(p, x=0.068, front=-0.055, back=0.135, top=0.17, r=0.036, paw=0.041, hau
 
 paws = lambda z=0.075: (lambda v: 1 - step(v[:, 2] + 0.008 * noise(v, 60, 4), z - 0.02, z + 0.012))
 low_fur = lambda *pairs: (lambda v: np.min([np.ones(len(v))] + [1 - (1 - to) * inside(s, soft)(v) for s, to, soft in pairs], 0))
+# The light underside, seen when a pet lies on its back.
+tummy = lambda v: step(-(np.abs(v[:, 0]) + 0.006 * noise(v, 45, 6)), -0.066, -0.050) * step(-v[:, 2], -0.150, -0.125) * step(v[:, 1], -0.15, -0.12) * step(-v[:, 1], -0.215, -0.185)
 ground = lambda v: 0.25 + 0.75 * step(v[:, 2], 0.012, 0.07)
 
 
@@ -296,7 +298,7 @@ def puppy():
     patch = egg((0.066, -0.225, 0.405), (0.052, 0.09, 0.062), (0, 25, 0))
     chest = egg((0, -0.12, 0.185), (0.066, 0.060, 0.085))
     ears = lambda v: step(np.abs(v[:, 0]), 0.120, 0.145) * step(v[:, 2], 0.27, 0.31) * step(-v[:, 1], 0.05, 0.08)
-    colour = paint('#dd9a50', ('#fff3df', either(inside(muzzle, 0.014), inside(blaze, 0.01), inside(chest, 0.02), paws(0.07))), ('#a5602f', inside(patch, 0.012)), ('#9c5a2c', ears),
+    colour = paint('#dd9a50', ('#fff3df', either(inside(muzzle, 0.014), inside(blaze, 0.01), inside(chest, 0.02), tummy, paws(0.07))), ('#a5602f', inside(patch, 0.012)), ('#9c5a2c', ears),
                    ('#fff3df', lambda v: step(v[:, 2], 0.345, 0.37) * step(v[:, 1], 0.2, 0.23)))
     p.body(colour, lambda v: low_fur((egg((0, -0.27, 0.335), (0.045, 0.05, 0.045)), 0.05, 0.02), (muzzle, 0.35, 0.02), (egg((0.06, -0.25, 0.41), (0.05, 0.05, 0.05)), 0.3, 0.02), (egg((-0.06, -0.25, 0.41), (0.05, 0.05, 0.05)), 0.3, 0.02))(v) * ground(v))
     p.eyes(0.056, 0.408, (0.034, 0.025, 0.040), 0.32, skin='#c98a48', dark=(0.22, 0.10, 0.04), light=(0.42, 0.24, 0.08), rim=(0.12, 0.05, 0.02), size=0.86, pupil=0.50)
@@ -324,7 +326,7 @@ def kitten():
     stripes = lambda v: (np.sin(v[:, 1] * 95 + 3 * np.abs(v[:, 0]) * 9) > 0.35) * step(v[:, 2], 0.20, 0.24) * step(v[:, 1], -0.03, 0.01) * step(-v[:, 1], -0.20, -0.17)
     brow = lambda v: (np.sin(v[:, 0] * 150 + np.pi / 2) > 0.35) * step(v[:, 2], 0.455, 0.475) * step(-np.abs(v[:, 0]), -0.055, -0.045) * step(-v[:, 1], 0.09, 0.13)
     rings = lambda v: (np.sin(v[:, 2] * 105) > 0.2) * step(v[:, 1], 0.215, 0.235)
-    colour = paint('#a99bc4', ('#6f5f95', either(stripes, brow, rings)), ('#fff6ef', either(inside(muzzle, 0.014), inside(egg((0, -0.12, 0.19), (0.052, 0.055, 0.080)), 0.02), paws(0.075))),
+    colour = paint('#a99bc4', ('#6f5f95', either(stripes, brow, rings)), ('#fff6ef', either(inside(muzzle, 0.014), inside(egg((0, -0.12, 0.19), (0.052, 0.055, 0.080)), 0.02), tummy, paws(0.075))),
                    ('#ffb3b5', either(*[inside(i, 0.006) for i in inner])))
     p.body(colour, lambda v: low_fur((egg((0, -0.255, 0.335), (0.045, 0.05, 0.040)), 0.05, 0.02), (muzzle, 0.35, 0.02), *[(i, 0.05, 0.012) for i in inner],
                                      *[(egg((s * 0.062, -0.24, 0.40), (0.055, 0.05, 0.052)), 0.25, 0.02) for s in (-1, 1)])(v) * ground(v))
@@ -496,7 +498,7 @@ def dragon():
     snout = inside(egg((0, -0.225, 0.326), (0.075, 0.075, 0.036)), 0.012)
     plates = lambda v: belly(v) * (np.sin(v[:, 2] * 190) > 0.72)
     dots = lambda v: (noise(v, 95, 12) > 0.60) * step(v[:, 1], -0.12, -0.05) * step(v[:, 2], 0.14, 0.2)
-    colour = paint('#4fa08a', ('#2f7a74', dots), ('#ffe2ac', either(belly, snout)), ('#e9b978', plates), ('#ff9a5a', lambda v: step(np.abs(v[:, 0]), 0.140, 0.185) * step(v[:, 2], 0.40, 0.42)), ('#ffb08a', either(*[inside(egg((s * 0.092, -0.205, 0.352), (0.024, 0.05, 0.018)), 0.014) for s in (-1, 1)])), grain=0.07)
+    colour = paint('#4fa08a', ('#2f7a74', dots), ('#ffe2ac', either(belly, tummy, snout)), ('#e9b978', plates), ('#ff9a5a', lambda v: step(np.abs(v[:, 0]), 0.140, 0.185) * step(v[:, 2], 0.40, 0.42)), ('#ffb08a', either(*[inside(egg((s * 0.092, -0.205, 0.352), (0.024, 0.05, 0.018)), 0.014) for s in (-1, 1)])), grain=0.07)
     p.f.displace(lambda q: 0.0011 * noise(q, 230, 6))
     p.body(colour, lambda v: np.zeros(len(v)), 12000, 0.55, 'scales')
     p.eyes(0.060, 0.418, (0.036, 0.026, 0.043), 0.36, skin='#46907c', lash='#1f4a4a', dark=(0.75, 0.30, 0.03), light=(0.30, 0.44, 0.10), rim=(0.28, 0.08, 0.02), size=0.90, pupil=0.56, slit=0.60)

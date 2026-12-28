@@ -67,6 +67,15 @@ A sunny Saturday morning. Everything looks as if it would squeak when squeezed.
 
 The village green of Dash & Bonk. Pim faces the child like a mirror, large and in the middle, on calm sand.
 
+## Tumbletails (pet game)
+
+A cottage garden in the valley of Emberwick: same evening light, same painted stone, timber and leaves.
+
+- Six pets, big heads and big eyes. Each has one colour and one outline nobody can confuse: ears, tail, spines or wings.
+- Fur is made of thin layers around the body (0 on Low, up to 9 on Medium, 16 on High). Low has painted fur and thinner meshes.
+- The child's hand is a yellow knitted glove, the only thing in the garden with that colour, so it is found at once.
+- The wish is always a picture in a thought bubble, top right. Its ring fills up while the wish is granted.
+
 ## Quality levels
 
 | | Low (integrated) | Medium (MX230) | High |

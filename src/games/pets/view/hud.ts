@@ -23,6 +23,7 @@ export class Hud {
   private readonly panel = el('div', { class: 'panel', attrs: { hidden: '' } });
   private readonly curtain = el('div', { class: 'curtain' });
   private hintKey = '';
+  private shoutEnds = 0;
 
   constructor(container: HTMLElement) {
     this.element.append(this.hearts, this.bubble, this.moves, this.shout, this.hint, this.friends, this.panel, this.curtain);
@@ -51,7 +52,7 @@ export class Hud {
     this.hintKey = text;
     this.hint.hidden = false;
     this.hint.replaceChildren(...(icon ? [el('span', { class: 'icon', html: icon === 'stroke' ? STROKE : GESTURE_ICONS[icon] })] : []), el('strong', { text }));
-    this.hint.animate([{ opacity: 0, transform: 'translate(-50%, 30%) scale(.9)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 280, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+    this.hint.animate([{ opacity: 0, transform: 'translate(-50%, 30%) scale(.9)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 280, delay: Math.max(0, this.shoutEnds - performance.now()), fill: 'backwards', easing: 'cubic-bezier(.3,1.4,.5,1)' });
   }
   quiet(): void {
     this.hintKey = '';
@@ -64,6 +65,8 @@ export class Hud {
   }
 
   cheer(text: string): void {
+    // The next hint waits until the cheer is gone, both use the same place.
+    this.shoutEnds = performance.now() + 1000;
     this.shout.textContent = text;
     this.shout.animate([
       { opacity: 0, transform: 'translate(-50%, -50%) scale(.3) rotate(-8deg)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1.1) rotate(3deg)', offset: 0.2 },
