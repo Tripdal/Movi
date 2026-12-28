@@ -131,7 +131,7 @@ export class Backdrop {
 export const wind = { time: { value: 0 }, strength: { value: 1 } };
 
 type Patch = (shader: WebGLProgramParametersWithUniforms) => void;
-function patch(material: Material, key: string, change: Patch): void {
+export function patch(material: Material, key: string, change: Patch): void {
   const before = material.onBeforeCompile;
   const oldKey = material.customProgramCacheKey.bind(material);
   material.onBeforeCompile = (shader, renderer) => {

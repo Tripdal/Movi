@@ -27,7 +27,9 @@ function run(command, args) {
   });
 }
 
-const MODELS = { nature: ['nature.py'], houses: ['houses.py'], gloomlings: ['gloomlings.py'], 'hero-runner': ['hero.py', 'runner'], 'hero-mage': ['hero.py', 'mage'], dash: ['dash.py'] };
+const MODELS = { nature: ['nature.py'], houses: ['houses.py'], gloomlings: ['gloomlings.py'], 'hero-runner': ['hero.py', 'runner'], 'hero-mage': ['hero.py', 'mage'], dash: ['dash.py'],
+  ...Object.fromEntries(['puppy', 'kitten', 'bunny', 'hedgehog', 'owl', 'dragon'].map((name) => [`pet-${name}`, ['pets.py', name]])), 'pet-hand': ['petthings.py', 'hand'], 'pet-things': ['petthings.py', 'things'],
+};
 const only = process.argv.slice(2);
 const wanted = (name) => only.length === 0 || only.some((o) => name.includes(o));
 

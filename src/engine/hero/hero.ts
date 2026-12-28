@@ -1,6 +1,7 @@
 import { Euler, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3, type Material } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Joint, PlayerState, Side } from '../../tracking/api';
+import { Spring } from '../spring';
 import { damp } from '../stage';
 import { bend, Rig, type Letter } from './rig';
 
@@ -34,27 +35,6 @@ const SIDES: Side[] = ['left', 'right'];
 const DOWN = new Vector3(0, -1, 0);
 const euler = new Euler();
 const turnOf = (x: number, y: number, z: number, order: 'XYZ' | 'YXZ' | 'ZXY' = 'YXZ') => new Quaternion().setFromEuler(euler.set(x, y, z, order));
-
-/** A swinging part: hair or cape. Follows its rest position like a soft spring. */
-class Spring {
-  value = 0;
-  private speed = 0;
-  constructor(
-    private readonly stiffness: number,
-    private readonly damping: number,
-  ) {}
-  update(target: number, dt: number): number {
-    for (let left = Math.min(dt, 0.1); left > 0; left -= 1 / 120) {
-      const step = Math.min(left, 1 / 120);
-      this.speed += ((target - this.value) * this.stiffness - this.speed * this.damping) * step;
-      this.value += this.speed * step;
-    }
-    return this.value;
-  }
-  kick(speed: number): void {
-    this.speed += speed;
-  }
-}
 
 /**
  * Pim. The child's live movement drives hips, spine, arms and crouching. Steps, hair, cape, blinking and faces are added.

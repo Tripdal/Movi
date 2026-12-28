@@ -93,6 +93,12 @@ export class Rig {
     this.write(joint);
   }
 
+  /** How far a bone has turned away from its rest, in model axes. */
+  turned(name: string): Quaternion {
+    const { turn, rest } = this.get(name);
+    return turn.clone().multiply(rest.clone().invert());
+  }
+
   /** Follows the parent like a stiff part, with an extra local turn. */
   follow(name: string, extra?: Quaternion): void {
     const joint = this.get(name);

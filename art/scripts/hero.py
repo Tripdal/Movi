@@ -10,6 +10,7 @@ from sculpt import Field, V, ball, box, cone, curve, disc, egg, noise, ring, tub
 HEAD = V(0, 0, 1.04)
 EYE = V(0.074, -0.139, 1.018)
 EYE_R = V(0.041, 0.034, 0.050)
+EYE_TURN = 0.30
 SKIN = '#ffbf8f'
 HAIR = '#b8481f'
 
@@ -67,25 +68,25 @@ def face_picture():
     return path
 
 
-def eye_picture():
+def eye_picture(name='hero_eye', dark=(0.04, 0.34, 0.40), light=(0.12, 0.42, 0.34), rim=(0.02, 0.16, 0.20), pupil=0.37, size=0.70, white=(0.985, 0.965, 0.94), slit=1.0):
     n = 768
     y, x = np.mgrid[0:n, 0:n].astype(np.float32) / n * 2 - 1
     y = -y
-    out = np.ones((n, n, 3), np.float32) * np.array([0.985, 0.965, 0.94])
+    out = np.ones((n, n, 3), np.float32) * np.array(white)
     out *= (1 - 0.30 * np.clip((y - 0.35) / 0.65, 0, 1))[..., None]
     mix = lambda a, c, m: a * (1 - m[..., None]) + np.array(c, np.float32) * m[..., None]
     edge = lambda d, w=0.02: np.clip(0.5 - d / w, 0, 1)
-    r = np.hypot(x / 0.70, y / 0.70)
-    out = mix(out, (0.02, 0.16, 0.20), edge(r - 1))
+    r = np.hypot(x / size, y / size)
+    out = mix(out, rim, edge(r - 1))
     glow = np.clip(-y * 1.1 + 0.35, 0, 1)
     ray = 0.5 + 0.5 * np.sin(np.arctan2(y, x) * 26)
-    iris = np.stack([0.04 + 0.12 * glow, 0.34 + 0.42 * glow + 0.05 * ray, 0.40 + 0.34 * glow + 0.04 * ray], -1)
+    iris = np.stack([a + b * glow + 0.04 * ray for a, b in zip(dark, light)], -1)
     m = edge(r - 0.90, 0.06)[..., None]
     out = out * (1 - m) + iris * m
-    out = mix(out, (0.015, 0.05, 0.075), edge(np.hypot(x, y) - 0.37))
+    out = mix(out, (0.015, 0.05, 0.075), edge(np.hypot(x / slit, y) - pupil))
     out = mix(out, (1, 1, 1), edge(np.hypot(x + 0.23, y - 0.27) - 0.17))
     out = mix(out, (0.85, 1, 1), edge(np.hypot(x - 0.25, y + 0.32) - 0.08) * 0.8)
-    path = st.CACHE / 'hero_eye.png'
+    path = st.CACHE / f'{name}.png'
     Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).resize((256, 256), Image.LANCZOS).save(path)
     return path
 
@@ -95,7 +96,7 @@ def eye_point(s, a, b, grow=1.0):
     r = np.minimum(np.hypot(a, b), 0.999)
     y = -np.sqrt(1 - r * r)
     p = np.stack([a, y, b], -1) * EYE_R * grow
-    turn = -s * 0.30  # the eyes sit on a round head, so they look slightly outwards
+    turn = -s * EYE_TURN  # the eyes sit on a round head, so they look slightly outwards
     c, q = np.cos(turn), np.sin(turn)
     p = np.stack([p[..., 0] * c - p[..., 1] * q, p[..., 0] * q + p[..., 1] * c, p[..., 2]], -1)
     return p + EYE * V(s, 1, 1)
@@ -124,11 +125,11 @@ def eyes(mat):
     return out
 
 
-def lids(mat):
+def lids(mat, skin='#fbb587', lash='#3b1c17', open=0.17, arch=0.10):
     """Upper and lower lids. Shape keys: blink closes, happy raises the lower lid."""
     out = []
     cols, rows = 26, 10
-    lash, skin = st.linear('#3b1c17'), st.linear('#fbb587')
+    lash, skin = st.linear(lash), st.linear(skin)
 
     def cover(s, top, amount, arch):
         """A patch of the eye from the rim to a line at height `edge`."""
@@ -148,7 +149,7 @@ def lids(mat):
 
     for s in (-1, 1):
         for top in (True, False):
-            rest = cover(s, top, 0.17 if top else 0.03, 0.10 if top else -0.02)
+            rest = cover(s, top, open if top else 0.03, arch if top else -0.02)
             tint = np.repeat([skin] * (rows - 3) + ([skin, lash, lash] if top else [skin, skin * 0.8, skin * 0.6]), cols, 0)
             o = st.add_mesh(f'lid{s}{top}', rest, st.facing(rest, grid_faces(rows, cols), rest - (EYE * V(s, 1, 1) + V(0, 0.02, 0))), mat, colours=tint)
             o.shape_key_add(name='Basis')

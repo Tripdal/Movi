@@ -10,6 +10,8 @@ import { Scatter } from '../engine/scatter';
 import { Stage } from '../engine/stage';
 import { pay, place, type VillageState } from '../games/mage/rules/village';
 import { groundY, roadX, World } from '../games/mage/view/world';
+import { PETS } from '../games/pets/rules/pets';
+import { Pet, type PoseName } from '../games/pets/view/pet';
 import { PlayerTracker } from '../tracking/playerTracker';
 import { instantProfile } from '../tracking/calibration';
 import { ARMS, bodyLandmarks, standing, WEBCAM, type BodyPose } from './syntheticBody';
@@ -35,6 +37,7 @@ const POSES: Record<string, (p: BodyPose) => void> = {
 export async function showGallery(root: HTMLElement, name: string): Promise<void> {
   const query = new URLSearchParams(location.search);
   if (name === 'emberwick') return showEmberwick(root, query);
+  if (name === 'pets') return showPets(root, query);
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = true;
@@ -149,6 +152,62 @@ async function showEmberwick(root: HTMLElement, query: URLSearchParams): Promise
     world.update(1 / 30, new Vector3(roadX(z), 0, z - 2), hero.root.position, particles);
     particles.update(1 / 30);
   }
+  stage.renderer.info.autoReset = false;
+  stage.render();
+  root.dataset.ready = String(stage.renderer.info.render.triangles);
+  root.dataset.calls = String(stage.renderer.info.render.calls);
+}
+
+/** `?gallery=pets&pose=sit&only=puppy&level=high&t=2&turn=0.5`: all pets, or one of them close up. */
+async function showPets(root: HTMLElement, query: URLSearchParams): Promise<void> {
+  const scene = new Scene();
+  const only = query.get('only');
+  const camera = new PerspectiveCamera(only ? 22 : 34, innerWidth / innerHeight, 0.05, 400);
+  const quality = QUALITY[(query.get('level') as QualityLevel | null) ?? 'high'];
+  const stage = new Stage(root, scene, camera, new DirectionalLight(), quality, GRADES.evening);
+  const assets = new Assets(stage.renderer);
+  const backdrop = await Backdrop.create(scene, stage.renderer, { ...EMBERWICK, sun: { ...EMBERWICK.sun, from: [-6, 5.5, 2.5] } });
+  backdrop.shadowRange(2);
+  stage.sun = backdrop.sun;
+  stage.setQuality(quality);
+  const [map, normalMap] = await Promise.all([assets.texture('grass'), assets.texture('grass_n')]);
+  map.repeat.set(30, 30);
+  normalMap.repeat.set(30, 30);
+  const floor = new Mesh(new PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new MeshStandardMaterial({ map, normalMap, roughness: 1 }));
+  floor.receiveShadow = true;
+  scene.add(floor);
+  const kinds = PETS.filter((k) => !only || only.split(',').includes(k.id));
+  const pets = await Promise.all(kinds.map(async (kind, i) => {
+    const pet = new Pet(await assets.model(`pet-${kind.id}`), kind, 16);
+    pet.root.position.x = (i - (kinds.length - 1) / 2) * 0.62;
+    pet.heading = Number(query.get('turn') ?? 0);
+    pet.take((query.get('pose') as PoseName | null) ?? 'sit');
+    if (query.has('face')) pet.mood(query.get('face') as 'joy');
+    pet.belly = query.has('belly');
+    pet.bliss = Number(query.get('bliss') ?? 0);
+    pet.flap = Number(query.get('flap') ?? 0);
+    if (query.has('mud')) pet.fur.spots[0]!.set(0.06, 0.24, 0.06, 0.07);
+    if (query.has('hand')) pet.touchFur(0, new Vector3(pet.root.position.x, 0.45, 0.2), new Vector3(1, 0, 0));
+    pet.fur.layers = Number(query.get('layers') ?? 16);
+    scene.add(pet.root);
+    return pet;
+  }));
+  const [height, distance] = [Number(query.get('height') ?? 0.3), Number(query.get('distance') ?? (only ? 1.9 : 3.4))];
+  camera.position.set(0, height + 0.22, distance);
+  camera.lookAt(0, height, 0);
+  stage.resize(innerWidth, innerHeight);
+  for (let i = 0; i < 30 * Number(query.get('t') ?? 2); i++) {
+    wind.time.value += 1 / 30;
+    for (const pet of pets) {
+      if (query.has('walk')) {
+        const { x, z } = pet.root.position;
+        pet.walk(1 / 30, { x: x + 1, z: z + 0.2 }, Number(query.get('walk')));
+        pet.root.position.set(x, 0, z);
+      }
+      pet.update(1 / 30);
+    }
+  }
+  backdrop.follow(new Vector3());
   stage.renderer.info.autoReset = false;
   stage.render();
   root.dataset.ready = String(stage.renderer.info.render.triangles);
