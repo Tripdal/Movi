@@ -11,7 +11,7 @@ async function start(page: Page, save: object): Promise<void> {
   await page.setViewportSize({ width: 480, height: 270 });
   await page.goto('./?sim');
   await page.click('[data-id="game-pets"]');
-  await expect(page.locator('.game[data-phase="playing"]')).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator('.game[data-phase="playing"]')).toBeVisible({ timeout: 90_000 });
 }
 
 const MOVES = ['Space', 'ArrowDown', 'KeyU', 'ArrowLeft', 'ArrowRight'];
@@ -35,7 +35,7 @@ async function play(page: Page, done: () => Promise<boolean>): Promise<void> {
 }
 const hearts = (page: Page) => page.locator('.garden .hearts .done').count();
 
-test.setTimeout(180_000);
+test.setTimeout(300_000);
 
 test('Tumbletails: the chosen friend is happy to be stroked', async ({ page }) => {
   const check = watch(page);

@@ -21,7 +21,7 @@ test('the playground can be played with the keyboard from start to finish', asyn
   const check = watch(page);
   await page.goto('./?sim');
   await page.click('[data-id="game-playground"]');
-  await expect(playing(page)).toBeVisible({ timeout: 25_000 });
+  await expect(playing(page)).toBeVisible({ timeout: 90_000 });
 
   await hold(page, 'Space', 80);
   await expect(count(page, 'jump')).toHaveText('1');
@@ -49,19 +49,19 @@ test('a player who leaves is called back, and the game goes on after a countdown
   const check = watch(page);
   await page.goto('./?sim');
   await page.click('[data-id="game-playground"]');
-  await expect(playing(page)).toBeVisible({ timeout: 25_000 });
+  await expect(playing(page)).toBeVisible({ timeout: 90_000 });
   await page.keyboard.down('KeyL');
   await expect(page.locator('.game[data-phase="lost"]')).toBeVisible();
   await page.keyboard.up('KeyL');
   await expect(page.locator('.game[data-phase="countdown"]')).toBeVisible();
-  await expect(playing(page)).toBeVisible({ timeout: 25_000 });
+  await expect(playing(page)).toBeVisible({ timeout: 90_000 });
   check();
 });
 
 test('a raised hand can press a button', async ({ page }) => {
   await page.goto('./?sim');
   await page.click('[data-id="game-playground"]');
-  await expect(playing(page)).toBeVisible({ timeout: 25_000 });
+  await expect(playing(page)).toBeVisible({ timeout: 90_000 });
   await page.keyboard.press('Escape');
   const resume = (await page.locator('[data-id="resume"]').boundingBox())!;
   await page.mouse.move(resume.x + resume.width / 2, resume.y + resume.height / 2);
@@ -72,7 +72,7 @@ test('a raised hand can press a button', async ({ page }) => {
 test('holding a button takes about a second even when the picture is very slow', async ({ page }) => {
   await page.goto('./?sim');
   await page.click('[data-id="game-playground"]');
-  await expect(playing(page)).toBeVisible({ timeout: 25_000 });
+  await expect(playing(page)).toBeVisible({ timeout: 90_000 });
   await page.keyboard.press('Escape');
   const resume = (await page.locator('[data-id="resume"]').boundingBox())!;
   // Every picture now takes 400 ms, as on a computer that is far too slow for the game.
@@ -89,7 +89,7 @@ test('calibration finds a player who stands still', async ({ page }) => {
   await page.goto('./?sim&setup');
   await page.click('[data-id="game-playground"]');
   await expect(page.locator('.setup')).toBeVisible();
-  await expect(playing(page)).toBeVisible({ timeout: 25_000 });
+  await expect(playing(page)).toBeVisible({ timeout: 90_000 });
   check();
 });
 

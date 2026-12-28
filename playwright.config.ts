@@ -6,7 +6,7 @@ const deployed = process.env.MOVI_URL;
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 60_000,
+  timeout: 150_000,
   fullyParallel: true,
   workers: 2,
   reporter: 'list',

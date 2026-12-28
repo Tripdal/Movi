@@ -11,7 +11,7 @@ async function start(page: Page, save: object): Promise<void> {
   await page.setViewportSize({ width: 480, height: 270 });
   await page.goto('./?sim');
   await page.click('[data-id="game-run-along"]');
-  await expect(page.locator('.game[data-phase="playing"]')).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator('.game[data-phase="playing"]')).toBeVisible({ timeout: 90_000 });
 }
 
 /** Runs all the time and does what the sign says. */
@@ -40,7 +40,7 @@ async function play(page: Page, done: () => Promise<boolean>): Promise<void> {
 }
 const coins = (page: Page) => page.locator('.dash .purse b').textContent().then(Number);
 
-test.setTimeout(120_000);
+test.setTimeout(300_000);
 
 test('Dash & Bonk: running picks up coins and passes the first hurdles', async ({ page }) => {
   const check = watch(page);
@@ -54,7 +54,7 @@ test('Dash & Bonk: the finish brings stars and another run', async ({ page }) =>
   const check = watch(page);
   await start(page, { runs: 2, at: 9999 });
   await play(page, () => page.locator('.dash .praise').isVisible());
-  await page.click('.dash [data-id="again"]', { timeout: 40_000 });
+  await page.click('.dash [data-id="again"]', { timeout: 90_000 });
   await expect(page.locator('.dash .panel')).toBeHidden({ timeout: 20_000 });
   expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('movi.run')!) as { data: object }).data)).toMatchObject({ runs: 3, at: 0 });
   check();

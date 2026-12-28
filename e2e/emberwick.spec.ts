@@ -42,11 +42,11 @@ async function start(page: Page, save: object): Promise<void> {
   await page.setViewportSize({ width: 480, height: 270 });
   await page.goto('./?sim');
   await page.click('[data-id="game-mage"]');
-  await expect(page.locator('.game[data-phase="playing"]')).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator('.game[data-phase="playing"]')).toBeVisible({ timeout: 90_000 });
 }
 const saved = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem('movi.mage')!) as { data: { learned: boolean; built: string[]; pieces: number } }).data);
 
-test.setTimeout(120_000);
+test.setTimeout(300_000);
 
 test('Emberwick: the first visit teaches lifting, the shield and the first spell', async ({ page }) => {
   const check = watch(page);

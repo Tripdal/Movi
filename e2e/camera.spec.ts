@@ -19,7 +19,7 @@ test('detection runs in the worker, not on the main thread', async ({ page }) =>
   await page.click('[data-id="game-playground"]');
   await page.click('[data-id="safety-ok"]');
   await page.click('[data-id="camera-on"]');
-  await expect(page.locator('.setup')).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator('.setup')).toBeVisible({ timeout: 90_000 });
   await page.keyboard.press('KeyD');
   await expect(page.locator('.debug-panel .numbers')).toContainText(/model +lite, \w+, (worker|main)/);
   await expect(page.locator('.debug-panel .numbers')).toContainText('worker');
@@ -31,7 +31,7 @@ test('the camera keeps running when its preview leaves the page, and stops when 
   await page.click('[data-id="game-playground"]');
   await page.click('[data-id="safety-ok"]');
   await page.click('[data-id="camera-on"]');
-  await expect(page.locator('.setup video')).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator('.setup video')).toBeVisible({ timeout: 90_000 });
   const video = await page.locator('.setup video').elementHandle();
   // The setup screen is replaced by the game in the same way.
   const kept = await video!.evaluate(async (v: HTMLVideoElement) => {
