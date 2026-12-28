@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../src/engine/scatter';
+import { faceNow } from '../src/games/pets/rules/face';
 import { CARE, Flick, HIDEOUTS, landing, MudSpots, nextHideout, strokeGain, tray, Tricks, tastes } from '../src/games/pets/rules/care';
 import { HATS, PETS, TREATS } from '../src/games/pets/rules/pets';
 import { ACTIVE, hatsFor, newHat, planVisit } from '../src/games/pets/rules/visit';
@@ -147,4 +148,11 @@ describe('hide and seek', () => {
     }
     expect(seen.size).toBe(HIDEOUTS);
   });
+});
+
+it('a sleeping pet keeps its eyes shut, even with a hand still on it', () => {
+  expect(faceNow({ show: null, bliss: 0.5, asleep: true, mood: 'sleep' })).toBe('sleep');
+  expect(faceNow({ show: null, bliss: 0.5, asleep: false, mood: 'smile' })).toBe('joy');
+  expect(faceNow({ show: 'oh', bliss: 0.5, asleep: false, mood: 'smile' })).toBe('oh');
+  expect(faceNow({ show: null, bliss: 0.1, asleep: false, mood: 'smile' })).toBe('smile');
 });

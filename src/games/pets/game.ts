@@ -338,6 +338,7 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
     hands.update(dt, !choosing, choosing ? null : current, view === 'close' || view === 'night' ? 1.15 : 1.5);
     shelf.update(dt, hands);
     if (!choosing) feel(dt);
+    else current.bliss = damp(current.bliss, 0, 2.5, dt);
     guide(dt);
     for (const pet of pets) if (pet.root.visible) pet.update(dt);
     if (choosing && view === 'all') placePlates();

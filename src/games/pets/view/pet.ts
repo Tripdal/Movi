@@ -6,9 +6,9 @@ import { characterLook } from '../../../engine/look';
 import { Spring } from '../../../engine/spring';
 import { damp } from '../../../engine/stage';
 import { thinned } from '../../../engine/thin';
+import { faceNow, type Face } from '../rules/face';
 import type { PetKind } from '../rules/pets';
 
-export type Face = 'smile' | 'happy' | 'oh' | 'chew' | 'lick' | 'joy' | 'sleep' | 'smirk';
 const MOUTHS: Face[] = ['smile', 'happy', 'oh', 'chew', 'lick', 'joy', 'sleep', 'smirk'];
 const EYES: Record<Face, { blink: number; happy: number; angry: number }> = {
   smile: { blink: 0, happy: 0, angry: 0 }, happy: { blink: 0, happy: 0.25, angry: 0 }, oh: { blink: 0, happy: 0, angry: 0 }, chew: { blink: 0.05, happy: 0.35, angry: 0 },
@@ -391,7 +391,7 @@ export class Pet {
 
   private animateFace(dt: number): void {
     this.faceFor -= dt;
-    const face = this.faceFor > 0 ? this.face : this.bliss > 0.35 ? 'joy' : this.restFace;
+    const face = faceNow({ show: this.faceFor > 0 ? this.face : null, bliss: this.bliss, asleep: this.goal === 'sleep', mood: this.restFace });
     const eyes = this.bliss > 0.6 && this.faceFor <= 0 ? { blink: 0.92, happy: 0, angry: 0 } : EYES[face];
     this.blinkIn -= dt;
     if (this.blinkIn < -0.13) this.blinkIn = 1.6 + Math.random() * 3.4;
