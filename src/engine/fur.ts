@@ -161,6 +161,10 @@ export class Fur {
     this.uniforms.wet.value = share;
   }
 
+  get wetness(): number {
+    return this.uniforms.wet.value;
+  }
+
   set length(metres: number) {
     this.uniforms.furLength.value = metres;
   }

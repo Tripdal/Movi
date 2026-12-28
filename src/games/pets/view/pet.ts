@@ -11,7 +11,7 @@ export type Face = 'smile' | 'happy' | 'oh' | 'chew' | 'lick' | 'joy' | 'sleep' 
 const MOUTHS: Face[] = ['smile', 'happy', 'oh', 'chew', 'lick', 'joy', 'sleep', 'smirk'];
 const EYES: Record<Face, { blink: number; happy: number; angry: number }> = {
   smile: { blink: 0, happy: 0, angry: 0 }, happy: { blink: 0, happy: 0.55, angry: 0 }, oh: { blink: 0, happy: 0, angry: 0 }, chew: { blink: 0.1, happy: 0.7, angry: 0 },
-  lick: { blink: 0, happy: 0.4, angry: 0 }, joy: { blink: 0, happy: 1, angry: 0 }, sleep: { blink: 1, happy: 0, angry: 0 }, smirk: { blink: 0, happy: 0.15, angry: 0.5 },
+  lick: { blink: 0, happy: 0.4, angry: 0 }, joy: { blink: 0, happy: 0.35, angry: 0 }, sleep: { blink: 1, happy: 0, angry: 0 }, smirk: { blink: 0, happy: 0.15, angry: 0.5 },
 };
 
 /** All angles in radians. `tilt` lifts the front, legs swing forwards, `head` nods down. */
@@ -132,6 +132,8 @@ export class Pet {
       const mesh = o as SkinnedMesh;
       if (!mesh.isMesh) return;
       mesh.castShadow = mesh.receiveShadow = true;
+      // Lid and eye are a hair's breadth apart. Shadows between them would only be steps of the shadow map.
+      if (/^(lid|eye)/.test(mesh.name)) mesh.castShadow = mesh.receiveShadow = false;
       // The skeleton moves far from the resting box, so the usual test for "outside of the picture" is wrong here.
       mesh.frustumCulled = false;
       const material = mesh.material as MeshStandardMaterial;
@@ -236,6 +238,11 @@ export class Pet {
     this.speed = 0;
   }
 
+  /** Moves its legs as if it ran this fast, when somebody else moves it. */
+  fakeSpeed(speed: number): void {
+    this.speed = speed;
+  }
+
   /** Turns on the spot. Returns true when it is done. */
   turnTo(dt: number, heading = 0): boolean {
     const off = near(this.heading, heading);
@@ -282,10 +289,10 @@ export class Pet {
     const quake = this.shiver * Math.sin(t * 46) * 0.13;
     this.root.position.y = 0;
     this.root.rotation.y = this.heading;
-    // Lying on the back: turned over around the middle of the body and laid down.
-    const turned = MathUtils.smootherstep(this.over, 0, 1) * Math.PI * 0.86;
-    this.tumble.position.set(0, middle * (1 - 0.32 * Math.sin(turned / 2)) + up + bob + this.altitude, 0);
-    this.tumble.rotation.set(spinX + this.roll, spinY, spinZ + turned + quake + (isOwl ? Math.sin(this.stride) * 0.16 * pace * (1 - flying) : 0), 'YXZ');
+    // Falls backwards and lies on its back: paws in the air, and the face still looks at the child.
+    const back = MathUtils.smootherstep(this.over, 0, 1);
+    this.tumble.position.set(0, middle * (1 - 0.26 * back) + up + bob + this.altitude + Math.sin(back * Math.PI) * 0.1, back * 0.1);
+    this.tumble.rotation.set(spinX + this.roll - back * 1.95, spinY, spinZ + back * Math.sin(t * 3.2) * (0.05 + this.bliss * 0.13) + quake + (isOwl ? Math.sin(this.stride) * 0.16 * pace * (1 - flying) : 0), 'YXZ');
     const k = this.squash;
     this.tumble.scale.set(1 + k * 0.13, 1 - k * 0.2, 1 + k * 0.13);
 
@@ -293,7 +300,7 @@ export class Pet {
     const { rig, rest } = this;
     const breath = Math.sin(t * (this.goal === 'sleep' ? 1.3 : 2.6)) * (this.goal === 'sleep' ? 0.005 : 0.0028);
     const tilt = isOwl ? pose.tilt * (pose.tilt > 0 ? 0.12 : 0.7) : pose.tilt + Math.sin(this.stride * (hopper ? 1 : 2)) * pace * (hopper ? 0.22 : 0.05);
-    const hip = isOwl ? rest.hips.y * (1 - (1 - pose.hip) * 0.4 - pose.planted * pose.tilt * 0.5) : rest.hips.y * pose.hip - rest.frontReach * Math.sin(tilt) * pose.planted;
+    const hip = isOwl ? rest.hips.y * (1 - (1 - pose.hip) * 0.72 - pose.planted * pose.tilt * 0.12) : rest.hips.y * pose.hip - rest.frontReach * Math.sin(tilt) * pose.planted;
     this.lean = damp(this.lean, this.bliss * MathUtils.clamp(this.yaw * 1.4, -1, 1) * 0.16, 7, dt);
     rig.turn('root', new Quaternion());
     rig.move('root', new Vector3(0, -middle, 0));
@@ -313,7 +320,7 @@ export class Pet {
     this.yaw = damp(this.yaw, yaw + idle * Math.sin(t * 0.7) * 0.07, 8, dt);
     this.nod = damp(this.nod, nod + pose.head - this.bliss * 0.22 + Math.sin(this.stride * 2) * pace * 0.06, 9, dt);
     this.cock = damp(this.cock, this.curious * 0.36 + this.lean * 1.5 + idle * Math.sin(t * 0.43) * 0.05, 6, dt);
-    rig.turn('head', turnOf(this.nod + (this.over > 0.5 ? -0.25 : 0), this.yaw, -this.cock + quake * 1.6));
+    rig.turn('head', turnOf(this.nod + back * 1.3, this.yaw, -this.cock + quake * 1.6));
 
     // --- legs --------------------------------------------------------------------------------------------------------
     const air = (this.leap && !this.leap.turns ? up / this.leap.height : 0) + flying * 0.6;
@@ -325,7 +332,7 @@ export class Pet {
         // The front legs of an owl are its wings.
         const spread = pose.wing * 1.5 + this.wing * 1.15 + flapping + air * 0.5 + Math.abs(swing(0)) * 0.35 + this.over * 0.9 + this.shiver * Math.sin(t * 40 + s) * 0.3;
         rig.turn(`front${n}`, turnOf(-tilt * 0.4, 0, s * (0.05 + spread)));
-        rig.follow(`back${n}`, turnOf(-0.9 * flying - this.over * 0.4 + swing(odd) * 0.7 + kick * s, 0, 0));
+        rig.follow(`back${n}`, turnOf(-0.9 * flying - this.over * 0.4 - (1 - Math.min(1, pose.hip)) * 2.6 + swing(odd) * 0.7 + kick * s, 0, 0));
         continue;
       }
       const paw = Math.max(0, pose.front - 1) * Math.sin(t * 8 + s) * 0.12 * (this.goal === 'beg' ? 1 : 0);
@@ -407,6 +414,23 @@ export class Pet {
     this.teeth.quaternion.copy(turn);
   }
 
+  /** The middle of the body, which is on top when the pet lies on its back. */
+  get tummy(): Vector3 {
+    return this.now('chest', this.zones[1]!.middle, new Vector3()).lerp(this.now('hips', this.zones[2]!.middle, new Vector3()), 0.45);
+  }
+
+  /** Where mud sticks: spread over face and chest, always on the side that the child can see. */
+  mudPlaces(count: number): { rest: Vector3; bone: 'head' | 'chest'; size: number }[] {
+    const spots: ['head' | 'chest', x: number, y: number, size: number][] = [
+      ['head', -0.62, 0.42, 0.058], ['chest', 0.35, 0.1, 0.06], ['head', 0.78, -0.12, 0.052], ['chest', -0.6, -0.2, 0.052], ['head', 0.3, 0.75, 0.05], ['head', -0.85, -0.3, 0.042],
+    ];
+    return spots.slice(0, count).map(([bone, x, y, size]) => {
+      const { middle, radius } = this.zones.find((z) => z.bone === bone)!;
+      const way = new Vector3(x, y, Math.sqrt(Math.max(0.1, 1 - x * x - y * y)));
+      return { bone, size, rest: middle.clone().addScaledVector(way, radius * 0.97) };
+    });
+  }
+
   /** Where a place on the resting body is right now, for mud and foam. */
   spotNow(rest: Vector3, bone: 'head' | 'chest' | 'hips'): Vector3 {
     return this.now(bone, rest, new Vector3());
@@ -425,8 +449,11 @@ export class Pet {
       const far = at.distanceTo(ray.origin);
       if (best && best.far <= far) continue;
       const normal = at.clone().sub(centre).normalize();
+      // The hand slides to the top or to the side, so it never covers the face.
+      const lying = new Vector3(normal.x * 1.25, normal.y * 0.55 + 0.72, normal.z * (bone === 'head' ? 0.25 : 0.6)).normalize();
+      if (this.over > 0.5 && bone !== 'head') lying.set(normal.x * 1.1, 0.75, 0.55).normalize();
       const front = this.over > 0.5 || (bone !== 'head' && normal.y < 0.35);
-      best = { far, touch: { at, normal, zone: bone === 'head' && this.over < 0.5 ? 'head' : front ? 'belly' : 'back' } };
+      best = { far, touch: { at: centre.clone().addScaledVector(lying, r), normal: lying, zone: bone === 'head' && this.over < 0.5 ? 'head' : front ? 'belly' : 'back' } };
     }
     return best?.touch ?? null;
   }

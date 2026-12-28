@@ -127,7 +127,7 @@ def pepper():
 def toyball():
     def colour(v):
         a = np.floor((np.arctan2(v[:, 1], v[:, 0]) / 6.2832 * 6) % 6).astype(int)
-        c = np.array([L(x) for x in ('#e8482a', '#fff1d8', '#2f8f93', '#fff1d8', '#ffc21f', '#fff1d8')])[a]
+        c = np.array([L(x) for x in ('#e8482a', '#ffc21f', '#2f8f93', '#e8482a', '#ffc21f', '#2f8f93')])[a]
         cap = step(np.abs(v[:, 2]), 0.050, 0.052)[:, None]
         return c * (1 - cap) + L('#fff1d8') * cap
 
@@ -148,7 +148,7 @@ def sponge():
             k = rng.integers(3)
             s[k] = np.sign(s[k]) * (0.056, 0.026, 0.038)[k]
             f.cut(ball(s, rng.uniform(0.003, 0.0068)), 0.002)
-    return [lump('sponge', (-0.08, -0.05, -0.06), (0.08, 0.05, 0.06), 0.0022, paint('#ffc94a', ('#f0a22c', lambda v: step(noise(v, 60, 2), 0.2, -0.4)), grain=0.08), 2600, build, 'solid', 0.95)]
+    return [lump('sponge', (-0.08, -0.05, -0.06), (0.08, 0.05, 0.06), 0.0022, paint('#ff86ab', ('#d9527f', lambda v: step(noise(v, 60, 2), 0.2, -0.4)), ('#ffc2d4', lambda v: step(v[:, 2], 0.020, 0.026)), grain=0.08), 2600, build, 'solid', 0.95)]
 
 
 def basket(name='basket', wide=0.21, high=0.10, cushion=None):

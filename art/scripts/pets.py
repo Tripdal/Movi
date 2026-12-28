@@ -80,7 +80,7 @@ class Pet:
         eye = st.material('eye', image=hero.eye_picture(f'eye_{self.name}', **iris), roughness=0.1, vertex_colours=False)
         for o in hero.eyes(eye):
             self.part(o, 'head')
-        for o in hero.lids(st.material('lid', roughness=0.8), skin, lash, 0.05, 0.16):
+        for o in hero.lids(st.material('lid', roughness=0.8), skin, lash, 0.075, 0.07):
             self.part(o, 'head')
 
     def mouth(self, z, size, line='#5c2a22'):
@@ -114,7 +114,7 @@ class Pet:
         parts = {}
         for o, _ in self.items:
             kind = o.data.materials[0].name
-            parts.setdefault(kind if kind not in ('mouth', 'fur', 'scales') else o.name if o.name in ('body', 'mouth') else kind, []).append(o)
+            parts.setdefault(kind if kind not in ('mouth', 'fur', 'scales', 'lid') else o.name if o.name in ('body', 'mouth') or kind == 'lid' else kind, []).append(o)
         self.items = [(st.join(list_, name), None) for name, list_ in parts.items()]
         print(self.name, 'triangles', sum(len(o.data.polygons) for o, _ in self.items))
         return rig, [o for o, _ in self.items]
@@ -357,7 +357,7 @@ def bunny():
     colour = paint('#fff1e2', ('#c98f62', either(brown, inside(saddle, 0.014), inside(spot, 0.012))), ('#ffb6b0', either(*[inside(i, 0.006) for i in inner])), ('#ffffff', inside(muzzle)))
     p.body(colour, lambda v: low_fur((egg((0, -0.25, 0.335), (0.045, 0.05, 0.040)), 0.05, 0.02), (muzzle, 0.4, 0.02), *[(i, 0.05, 0.012) for i in inner],
                                      *[(egg((s * 0.064, -0.225, 0.392), (0.050, 0.05, 0.052)), 0.25, 0.02) for s in (-1, 1)])(v) * ground(v) * np.where(v[:, 2] > 0.5, 0.55, 1))
-    p.eyes(0.064, 0.392, (0.032, 0.025, 0.041), 0.44, skin='#f3dcc8', lash='#5a3527', dark=(0.10, 0.16, 0.42), light=(0.32, 0.42, 0.48), rim=(0.05, 0.07, 0.20), size=0.88, pupil=0.54)
+    p.eyes(0.064, 0.392, (0.032, 0.025, 0.041), 0.44, skin='#e2c4ac', lash='#5a3527', dark=(0.10, 0.16, 0.42), light=(0.32, 0.42, 0.48), rim=(0.05, 0.07, 0.20), size=0.88, pupil=0.54)
     nose(p, float(p.surface(0, 0.362)) - 0.001, 0.363, (0.0115, 0.008, 0.0085), '#f08a90')
     f = Field((-0.03, -0.30, 0.28), (0.03, -0.18, 0.34), 0.0016)
     y = float(p.surface(0, 0.322))
@@ -424,7 +424,7 @@ def hedgehog():
     o = st.add_mesh('spines', points, st.facing(points, faces, normals), st.material('spines', roughness=0.55), normals, np.array(tones))
     p.part(o, lambda _: p.weights(base))
     print('spines', len(spots))
-    p.eyes(0.052, 0.303, (0.029, 0.023, 0.036), 0.36, skin='#eccfa4', lash='#4a2c20', dark=(0.13, 0.07, 0.05), light=(0.34, 0.20, 0.10), rim=(0.07, 0.03, 0.02), size=0.90, pupil=0.56)
+    p.eyes(0.052, 0.303, (0.029, 0.023, 0.036), 0.36, skin='#d6b283', lash='#4a2c20', dark=(0.13, 0.07, 0.05), light=(0.34, 0.20, 0.10), rim=(0.07, 0.03, 0.02), size=0.90, pupil=0.56)
     nose(p, -0.288, 0.266, (0.0175, 0.015, 0.0145))
     p.mouth(0.229, 0.034)
     # A leaf that got stuck, and a ladybird that likes to travel.
@@ -461,7 +461,7 @@ def owl():
     brow = either(*[inside(tube([(s * 0.008, -0.13, 0.425), (s * 0.05, -0.13, 0.466), (s * 0.105, -0.09, 0.492)], [0.008, 0.013, 0.008], 5), 0.006) for s in (-1, 1)])
     colour = paint('#5e7f95', ('#3f5a73', either(wing, tufts)), ('#8fb0bd', bars), ('#fff0d6', either(belly, brow)), ('#e7b878', v_marks), ('#fff7e8', face), ('#e2b98a', lambda v: face(v) * (1 - either(*[inside(egg((s * 0.057, -0.125, 0.385), (0.057, 0.065, 0.061)), 0.006) for s in (-1, 1)])(v))))
     p.body(colour, lambda v: low_fur(*[(egg((s * 0.056, -0.135, 0.388), (0.050, 0.05, 0.052)), 0.12, 0.02) for s in (-1, 1)], (egg((0, -0.14, 0.355), (0.03, 0.05, 0.04)), 0.05, 0.015))(v) * np.where(wing(v) > 0.4, 0.45, 1) * step(v[:, 2], 0.02, 0.07), 11000)
-    p.eyes(0.057, 0.392, (0.045, 0.030, 0.049), 0.20, 0.45, skin='#efe0c4', lash='#33465a', dark=(0.80, 0.42, 0.04), light=(0.20, 0.34, 0.10), rim=(0.30, 0.13, 0.02), size=0.90, pupil=0.54)
+    p.eyes(0.057, 0.392, (0.045, 0.030, 0.049), 0.20, 0.45, skin='#d8c29c', lash='#33465a', dark=(0.80, 0.42, 0.04), light=(0.20, 0.34, 0.10), rim=(0.30, 0.13, 0.02), size=0.90, pupil=0.54)
     y = float(p.surface(0, 0.352))
     f = Field((-0.05, y - 0.06, 0.28), (0.05, y + 0.05, 0.40), 0.0022)
     f.add(tube([(0, y + 0.010, 0.374), (0, y - 0.016, 0.358), (0, y - 0.014, 0.328)], [0.014, 0.0135, 0.004], 6))

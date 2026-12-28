@@ -1,7 +1,7 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
 
 /** Painted by code when a game starts, so nothing has to be downloaded. 4 by 4 pictures in one texture. */
-export const SPRITES = ['glow', 'spark', 'smoke', 'flame', 'leaf', 'ring', 'drop', 'dust', 'star', 'petal', 'streak', 'feather'] as const;
+export const SPRITES = ['glow', 'spark', 'smoke', 'flame', 'leaf', 'ring', 'drop', 'dust', 'star', 'petal', 'streak', 'feather', 'heart'] as const;
 export type SpriteName = (typeof SPRITES)[number];
 
 const CELL = 128;
@@ -101,6 +101,23 @@ export function spriteTexture(): CanvasTexture {
         const r = i % 2 ? 16 : 56;
         c.lineTo(Math.sin((i * Math.PI) / 4) * r, -Math.cos((i * Math.PI) / 4) * r);
       }
+      c.fill();
+    },
+    heart: () => {
+      const g = c.createLinearGradient(0, -44, 0, 52);
+      g.addColorStop(0, '#fff');
+      g.addColorStop(1, '#d9b8c4');
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(0, 52);
+      c.bezierCurveTo(-34, 26, -56, 4, -50, -22);
+      c.bezierCurveTo(-44, -48, -12, -50, 0, -24);
+      c.bezierCurveTo(12, -50, 44, -48, 50, -22);
+      c.bezierCurveTo(56, 4, 34, 26, 0, 52);
+      c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.9)';
+      c.beginPath();
+      c.ellipse(-25, -21, 8, 12, 0.6, 0, 7);
       c.fill();
     },
     petal: () => {

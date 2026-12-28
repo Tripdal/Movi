@@ -143,20 +143,24 @@ def lids(mat, skin='#fbb587', lash='#3b1c17', open=0.17, arch=0.10):
             k = i / (rows - 1)
             # The last rows are the lash line: it sticks out a little and then turns inwards.
             grow = (1.085, 1.13 if top else 1.09, 1.0)[max(0, i - rows + 3)]
-            kk = min(1, i / (rows - 2))
+            kk = min(1, i / (rows - 3) * 0.925 if i < rows - 2 else 1)
             pts.append(eye_point(s, a, start + (edge - start) * kk, grow))
         return np.concatenate(pts)
 
     for s in (-1, 1):
         for top in (True, False):
             rest = cover(s, top, open if top else 0.03, arch if top else -0.02)
-            tint = np.repeat([skin] * (rows - 3) + ([skin, lash, lash] if top else [skin, skin * 0.8, skin * 0.6]), cols, 0)
-            o = st.add_mesh(f'lid{s}{top}', rest, st.facing(rest, grid_faces(rows, cols), rest - (EYE * V(s, 1, 1) + V(0, 0.02, 0))), mat, colours=tint)
+            tint = np.repeat([skin] * (rows - 4) + ([skin, lash * 0.6 + skin * 0.4, lash, lash] if top else [skin, skin, skin * 0.8, skin * 0.6]), cols, 0)
+            # An open lid is folded so flat that its front and back cannot be told apart. The closed one shows it.
+            shut = cover(s, top, 0.80, -0.12)
+            round_ = (shut - EYE * V(s, 1, 1)) / (EYE_R * EYE_R)
+            round_ /= np.linalg.norm(round_, axis=1, keepdims=True)
+            o = st.add_mesh(f'lid{s}{top}', rest, st.facing(shut, grid_faces(rows, cols), shut - (EYE * V(s, 1, 1) + V(0, 0.02, 0))), mat, normals=round_, colours=tint)
             o.shape_key_add(name='Basis')
-            for key, amount, arch in (('blink', 0.80 if top else 0.20, -0.12), ('happy', 0.14 if top else 0.40, 0.12 if top else 0.42), ('angry', 0.34 if top else 0.14, -0.02)):
+            for key, amount, curve in (('blink', 0.80 if top else 0.20, -0.12), ('happy', 0.14 if top else 0.40, 0.12 if top else 0.42), ('angry', 0.34 if top else 0.14, -0.02)):
                 k = o.shape_key_add(name=key)
                 k.value = 0
-                k.data.foreach_set('co', cover(s, top, amount, arch).astype(np.float32).ravel())
+                k.data.foreach_set('co', cover(s, top, amount, curve).astype(np.float32).ravel())
             out.append(o)
     return out
 
