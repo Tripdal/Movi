@@ -469,13 +469,14 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
     }
     hud.progress(0, 0);
     const stars = 1 + (splats <= 8 ? 1 : 0) + (splats <= 3 ? 1 : 0);
+    // Saved before the stars are counted, so nobody loses the reward by leaving early.
+    save.set({ ...pay(save.get()), stop: 0 });
     hud.praise(stars, fireflies - before, text('won'));
     speak('won');
     for (let i = 0; i < stars; i++) {
       yield* wait(0.4);
       sounds.star();
     }
-    save.set({ ...pay(save.get()), stop: 0 });
     yield* wait(3.4);
     hud.curtainDown(true);
     yield* wait(0.8);

@@ -61,6 +61,7 @@ test('Emberwick: the last fight ends with stars and pieces for a house', async (
   await start(page, { learned: true, stop: 4 });
   await page.click('[data-id="mage"]');
   await play(page, () => page.locator('.praise').isVisible());
-  await expect.poll(async () => (await saved(page)).pieces).toBeGreaterThan(0);
+  // Saved at once, so a child who leaves while the stars are counted keeps the reward.
+  expect((await saved(page)).pieces).toBeGreaterThan(0);
   check();
 });
