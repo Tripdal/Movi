@@ -39,7 +39,8 @@ Ideas for later, in this order. **Do not build any of it or prepare for it** unt
 9. **Dragon flight.** The child turns into a dragon and flies. The spread arms are the wings, and the dragon tilts as the child tilts.
    Movements: arms spread wide, tilting to both sides to steer, bowing or ducking to change height.
    Reuses: the angle between both hands, `leanX`, `crouch`, and the hero copying the player.
-   To decide: how to climb again (for example standing up straight or flapping), and how to rest tired arms.
+   Length: one flight takes 1 to 2 minutes at most, so arms do not get too tired. A short glide now and then helps the youngest.
+   To decide: how to climb again (for example standing up straight or flapping).
 
 ## Platform
 
