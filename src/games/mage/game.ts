@@ -5,6 +5,7 @@ import { Ribbon } from '../../engine/fx/ribbon';
 import type { CreateGame } from '../../engine/game';
 import { GRADES } from '../../engine/grade';
 import { HandCursor, handOnScreen } from '../../engine/handCursor';
+import { SmoothPoint } from '../../engine/smoothPoint';
 import { Hero } from '../../engine/hero/hero';
 import { Kindness } from '../../engine/kindness';
 import { characterLook } from '../../engine/look';
@@ -331,10 +332,15 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
       sounds.star();
       const guide = new LiftGuide();
       const said = new Set<string>();
+      const points = { left: new SmoothPoint(), right: new SmoothPoint() };
       while (!now.loose.done) {
         const dt: number = yield;
-        const hands = SIDES.filter((side) => input.state.tracked && input.state.hands[side].visible && input.state.hands[side].y > -0.6).map((side) => ({
-          ...inPicture(handOnScreen(input.state.hands[side], side)), closed: null, from: hero.hands[side].clone(),
+        const hands = SIDES.filter((side) => {
+          const up = input.state.tracked && input.state.hands[side].visible && input.state.hands[side].y > -0.6;
+          if (!up) points[side].reset();
+          return up;
+        }).map((side) => ({
+          ...points[side].follow(dt, inPicture(handOnScreen(input.state.hands[side], side))), closed: null, from: hero.hands[side].clone(),
         }));
         for (const e of now.update(dt, hands, camera)) {
           if (e.type === 'lift') sounds.lift();

@@ -2,6 +2,7 @@ import type { PlayerInput, Side } from '../tracking/api';
 import type { AudioEngine } from './audio';
 import { el } from './dom';
 import { HoldTimer } from './holdTimer';
+import { SmoothPoint } from './smoothPoint';
 
 const HOLD_SECONDS = 1;
 /** Size of the ring around the hand, as an SVG circle length. */
@@ -20,8 +21,7 @@ export class HandCursor {
   private readonly timer = new HoldTimer<HTMLElement>(HOLD_SECONDS);
   private side: Side = 'right';
   private hovered: HTMLElement | null = null;
-  private x = 0.5;
-  private y = 0.5;
+  private readonly point = new SmoothPoint();
 
   constructor(
     private readonly input: PlayerInput,
@@ -39,13 +39,11 @@ export class HandCursor {
     const hand = active && this.input.state.tracked ? this.raisedHand() : null;
     this.element.hidden = hand === null;
     let over: HTMLElement | null = null;
+    if (!hand) this.point.reset();
     if (hand) {
-      const at = handOnScreen(hand, this.side);
-      const k = 1 - Math.exp(-dt * 16);
-      this.x += (at.x - this.x) * k;
-      this.y += (at.y - this.y) * k;
-      const x = Math.min(0.99, Math.max(0.01, this.x)) * window.innerWidth;
-      const y = Math.min(0.99, Math.max(0.01, this.y)) * window.innerHeight;
+      const at = this.point.follow(dt, handOnScreen(hand, this.side));
+      const x = Math.min(0.99, Math.max(0.01, at.x)) * window.innerWidth;
+      const y = Math.min(0.99, Math.max(0.01, at.y)) * window.innerHeight;
       this.element.style.transform = `translate(${x}px, ${y}px)`;
       over = document.elementFromPoint(x, y)?.closest<HTMLElement>('button:not(:disabled)') ?? null;
     }

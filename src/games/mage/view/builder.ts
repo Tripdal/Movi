@@ -2,10 +2,9 @@ import { Box3, Plane, Raycaster, Vector2, Vector3, type Group, type PerspectiveC
 import type { Difficulty } from '../../../engine/game';
 import type { Particles } from '../../../engine/fx/particles';
 import { Ribbon } from '../../../engine/fx/ribbon';
+import type { Spot } from '../../../engine/smoothPoint';
 import { damp } from '../../../engine/stage';
 import { Lifter, type LiftEvent, type LiftHand, type Loose } from '../rules/lifter';
-
-export interface Spot { x: number; y: number }
 
 const NORMAL = new Vector3(0, 0, 1);
 

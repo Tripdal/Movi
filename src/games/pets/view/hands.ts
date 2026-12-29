@@ -4,6 +4,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { handOnScreen } from '../../../engine/handCursor';
 import { Rig } from '../../../engine/hero/rig';
 import { characterLook } from '../../../engine/look';
+import { SmoothPoint } from '../../../engine/smoothPoint';
 import { damp } from '../../../engine/stage';
 import type { PlayerInput, Side } from '../../../tracking/api';
 import type { Pet, Touch } from './pet';
@@ -24,6 +25,7 @@ export class HandNow {
   readonly grip = new Group();
   /** Place on the screen, 0 to 1 from the top left. */
   readonly screen = new Vector2(0.5, 1.4);
+  readonly point = new SmoothPoint();
   readonly at = new Vector3(0, -1, 1);
   /** Metres per second in the scene. */
   readonly velocity = new Vector3();
@@ -97,10 +99,10 @@ export class Hands {
       const hand = this[side];
       const real = state.hands[side];
       hand.seen = active && state.tracked && real.visible && real.y > -0.6;
+      // A hand that is not seen sinks out of the picture and comes back from there.
       const wanted = hand.seen ? handOnScreen(real, side) : { x: hand.screen.x, y: 1.35 };
-      const k = 1 - Math.exp(-dt * 20);
-      hand.screen.x += (Math.min(0.97, Math.max(0.03, wanted.x)) - hand.screen.x) * k;
-      hand.screen.y += (Math.min(hand.seen ? 0.95 : 1.4, Math.max(0.05, wanted.y)) - hand.screen.y) * (hand.seen ? k : k * 0.4);
+      const { x, y } = hand.point.follow(dt, { x: Math.min(0.97, Math.max(0.03, wanted.x)), y: Math.min(hand.seen ? 0.95 : 1.4, Math.max(0.05, wanted.y)) });
+      hand.screen.set(x, y);
       hand.speed = damp(hand.speed, hand.seen ? Math.min(6, real.speed) : 0, 10, dt);
       hand.group.visible = hand.screen.y < 1.2;
       this.ray.setFromCamera(new Vector2(hand.screen.x * 2 - 1, 1 - hand.screen.y * 2), this.camera);

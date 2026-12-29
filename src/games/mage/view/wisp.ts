@@ -1,14 +1,15 @@
 import './wisp.css';
 import { el } from '../../../engine/dom';
+import type { Spot } from '../../../engine/smoothPoint';
+import { damp } from '../../../engine/stage';
 import type { LiftStep } from '../rules/lifter';
-import type { Spot } from './builder';
 
 const RING = 2 * Math.PI * 40;
 const STAR = 'M50 22c2.500 17 11 25.500 28 28-17 2.500-25.500 11-28 28-2.500-17-11-25.500-28-28 17-2.500 25.500-11 28-28z';
 
 export interface WispNow {
   step: LiftStep;
-  /** Where the hand points, or null when no hand can be seen. */
+  /** Where the hand points, already smoothed, or null when no hand can be seen. */
   hand: Spot | null;
   /** 0 to 1, how much of the catching time has passed. */
   progress: number;
@@ -31,7 +32,8 @@ export class Wisp {
   private readonly way = el('div', { class: 'way', html: '<i></i>'.repeat(7) });
   private readonly fill = this.light.querySelector<SVGCircleElement>('.fill')!;
   private at: Spot = { x: 0.5, y: 0.5 };
-  private seen = false;
+  /** 0: the light is at the hand, 1: it sits on the thing. */
+  private onThing = 0;
   private t = 0;
 
   constructor() {
@@ -44,11 +46,9 @@ export class Wisp {
     this.element.dataset['step'] = step;
     if (hand) {
       // While carrying, the light sits on the thing itself, so both move as one.
-      const to = step === 'carry' ? thing : hand;
-      const k = this.seen ? 1 - Math.exp(-dt * 18) : 1;
-      this.at = { x: this.at.x + (to.x - this.at.x) * k, y: this.at.y + (to.y - this.at.y) * k };
+      this.onThing = damp(this.onThing, step === 'carry' ? 1 : 0, 12, dt);
+      this.at = { x: hand.x + (thing.x - hand.x) * this.onThing, y: hand.y + (thing.y - hand.y) * this.onThing };
     }
-    this.seen = hand !== null;
     this.light.classList.toggle('away', !hand);
     this.place(this.light, this.at);
     this.light.classList.toggle('catching', progress > 0.02);
@@ -60,7 +60,7 @@ export class Wisp {
 
   hide(): void {
     this.element.hidden = true;
-    this.seen = false;
+    this.onThing = 0;
   }
 
   /** Dots that run along a soft bow. They leave room around the light and around the ring. */

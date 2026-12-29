@@ -62,7 +62,7 @@ runs the guided test and replays files.
 ## Where the numbers live
 
 Gesture thresholds: `JUMP`, `DUCK`, `DODGE` in `bodyGestures.ts`, `SWING`, `PUSH`, `HANDS_UP` in `armGestures.ts`,
-run detection in `runDetector.ts`, smoothing in `poseSmoother.ts`, drift in `neutralPose.ts`.
+run detection in `runDetector.ts`, smoothing in `poseSmoother.ts` and, for lights and hands on the screen, `FOLLOW` in `smoothPoint.ts`, drift in `neutralPose.ts`.
 Drawing: `DRAWING` in `airDrawing.ts`, `RECOGNISER` in `recogniser.ts`. Props: `LIGHT` in `light.ts`, `BLADE` in `blade.ts`.
 Sword: `SWORD` in `airSword.ts`. Emberwick: `RULES` in `battle.ts`, `REACH` in `lifter.ts`, the magic light in `view/wisp.ts`. Dash & Bonk: `COURSE` in `course.ts`,
 `RULES` in `run.ts`, `STEERING` in `moves.ts`. Tumbletails: `CARE` in `care.ts`, visit lengths in `visit.ts`,
