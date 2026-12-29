@@ -5,6 +5,8 @@ import { Ribbon } from '../../../engine/fx/ribbon';
 import { damp } from '../../../engine/stage';
 import { Lifter, type LiftEvent, type LiftHand, type Loose } from '../rules/lifter';
 
+export interface Spot { x: number; y: number }
+
 const NORMAL = new Vector3(0, 0, 1);
 
 /** One thing that floats from where it lies to where it belongs. */
@@ -19,8 +21,10 @@ export class Carry {
   private readonly full: number;
   private t = 0;
   private near = 0;
-  /** Last place of the hand on the plane, for showing a light there. */
+  /** Where the light of the hand is, in the world. */
   readonly light = new Vector3();
+  /** Which of the hands is nearest to the thing. */
+  leading = 0;
   /** Middle of the floating thing as we see it. */
   readonly shine = new Vector3();
   lit = false;
@@ -32,11 +36,13 @@ export class Carry {
   constructor(private readonly scene: Scene, private readonly particles: Particles, readonly thing: Group, readonly ghost: Group, start: Vector3, difficulty: Difficulty, private readonly small: number) {
     thing.visible = true;
     thing.updateWorldMatrix(true, true);
-    this.middle = new Box3().setFromObject(thing).getCenter(new Vector3());
+    const box = new Box3().setFromObject(thing);
+    this.middle = box.getCenter(new Vector3());
+    const half = box.getSize(new Vector3()).multiplyScalar(small / 2);
     this.rest = thing.position.clone();
     this.full = thing.scale.x;
-    this.plane = new Plane(NORMAL, -(this.middle.z + 0.6));
-    this.loose = { id: thing.name, x: start.x, y: start.y, goal: { x: this.middle.x, y: this.middle.y }, done: false };
+    this.plane = new Plane(NORMAL, -this.middle.z);
+    this.loose = { id: thing.name, x: start.x, y: start.y, goal: { x: this.middle.x, y: this.middle.y }, done: false, half: { x: half.x, y: half.y } };
     this.lifter = new Lifter([this.loose], difficulty);
     scene.add(ghost, this.tether.mesh);
     this.show(0, null);
@@ -56,9 +62,10 @@ export class Carry {
     });
     const events = this.lifter.update(dt, lifted);
     const { loose, lifter } = this;
-    const best = lifted.sort((a, b) => Math.hypot(a.x - loose.x, a.y - loose.y) - Math.hypot(b.x - loose.x, b.y - loose.y))[0];
+    const best = [...lifted].sort((a, b) => Math.hypot(a.x - loose.x, a.y - loose.y) - Math.hypot(b.x - loose.x, b.y - loose.y))[0];
+    if (best) this.leading = lifted.indexOf(best);
     this.lit = best !== undefined && !loose.done;
-    if (best) this.light.set(best.x, best.y, this.middle.z + 0.6);
+    if (best) this.light.set(best.x, best.y, this.middle.z).lerp(camera.position, 0.42);
     this.show(dt, camera);
     const at = new Vector3(loose.x, loose.y, this.middle.z + 0.5);
     if (best && (lifter.held || lifter.progress > 0.05)) {
@@ -117,6 +124,15 @@ export class Carry {
       const { material } = o as { material?: { opacity: number } };
       if (material) material.opacity = glow;
     });
+  }
+
+  /** Where the thing and its place are in the picture, 0 to 1 from the top left. */
+  onScreen(camera: PerspectiveCamera): { thing: Spot; goal: Spot } {
+    const spot = (v: Vector3): Spot => {
+      const p = v.clone().project(camera);
+      return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 };
+    };
+    return { thing: spot(this.shine), goal: spot(this.middle) };
   }
 
   dispose(): void {

@@ -17,6 +17,7 @@ import { Battle, STEP, type BodyNow } from './rules/battle';
 import { atHand, QUEST, SPELLS, spellOf, STARTER, type Answer, type Cut, type Spell, type SpellId, type Style } from './rules/spells';
 import { isBuilt, nextPiece, pay, place, spellbook, type VillageState } from './rules/village';
 import { Armoury } from './view/armoury';
+import { LiftGuide } from './rules/lifter';
 import { Carry } from './view/builder';
 import { Fight } from './view/fight';
 import { Nursery } from './view/gloomling';
@@ -24,6 +25,7 @@ import { Hud } from './view/hud';
 import { STYLE_PICTURES } from './view/glyphs';
 import { QUEST_SONG, Sounds, VILLAGE_SONG } from './view/sounds';
 import { SpellShow } from './view/spellShow';
+import { inPicture, Wisp } from './view/wisp';
 import { groundY, roadX, SITES, World } from './view/world';
 
 const SIDES: Side[] = ['left', 'right'];
@@ -74,6 +76,8 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
   const hud = new Hud(container);
   const cursor = new HandCursor(input, audio);
   hud.element.append(cursor.element);
+  const wisp = new Wisp();
+  hud.element.prepend(wisp.element);
   const trail = new Ribbon('#ffd98a', 0.05, 0.9);
   const perfect = new Ribbon('#ffffff', 0.07, 9);
   scene.add(trail.mesh, perfect.mesh);
@@ -325,11 +329,12 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
       const now = new Carry(scene, particles, thing, world.ghost(building, piece), new Vector3(site.at.x - s * 3.6, 1.25, 0), difficulty, piece === 'chimney' ? 0.9 : 0.55);
       carry = now;
       sounds.star();
-      let told = '';
+      const guide = new LiftGuide();
+      const said = new Set<string>();
       while (!now.loose.done) {
         const dt: number = yield;
         const hands = SIDES.filter((side) => input.state.tracked && input.state.hands[side].visible && input.state.hands[side].y > -0.6).map((side) => ({
-          ...handOnScreen(input.state.hands[side], side), closed: null, from: hero.hands[side].clone(),
+          ...inPicture(handOnScreen(input.state.hands[side], side)), closed: null, from: hero.hands[side].clone(),
         }));
         for (const e of now.update(dt, hands, camera)) {
           if (e.type === 'lift') sounds.lift();
@@ -343,13 +348,18 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
           hero.show('joy', 1);
           earn(1);
         }
-        const key = now.lifter.held ? 'carry' : 'lift';
-        if (told !== key && save.get().built.length < 3) speak(key);
-        told = key;
-        hud.element.dataset['thing'] = [now.loose, now.loose.goal].map((p) => new Vector3(p.x, p.y, site.at.z).project(camera)).map((v) => `${((v.x + 1) / 2).toFixed(3)},${((1 - v.y) / 2).toFixed(3)}`).join(';');
-        hud.tell(text(key), now.lifter.held ? undefined : 'handsUp');
+        const key = guide.update(dt, hands.length > 0, now.lifter.held !== null);
+        if (!said.has(key) && save.get().built.length < 3) speak(key);
+        said.add(key);
+        const { thing: here, goal } = now.onScreen(camera);
+        wisp.update(dt, { step: key, hand: hands[now.leading] ?? null, progress: now.lifter.held ? 1 : now.lifter.progress, thing: here, goal });
+        hud.element.dataset['step'] = key;
+        hud.element.dataset['thing'] = [here, goal].map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`).join(';');
+        hud.tell(text(key), key === 'carry' ? undefined : 'reach');
       }
       hud.quiet();
+      wisp.hide();
+      delete hud.element.dataset['step'];
       for (let left = 0.55; left > 0; ) {
         const dt: number = yield;
         left -= dt;
@@ -568,7 +578,8 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
     }
     perfect.update(dt, camera);
     if (style === 'mage' && Math.random() < dt * 9) particles.burst({ at: hero.hands.right.clone().add(new Vector3(0, 0.1, -0.05)), count: 1, colour: ['#ffb45e', '#ffd98a'], speed: 0.15, push: new Vector3(0, 0.4, 0), size: 0.07, life: 0.7 });
-    if (carry?.lit) particles.burst({ at: carry.light, count: 1, colour: '#ffe9b8', speed: 0.2, size: 0.3, grow: 0.3, life: 0.25, alpha: 0.6 });
+    // Sparks stay behind the magic light, so its way through the air can be seen.
+    if (carry?.lit && Math.random() < dt * 50) particles.burst({ at: carry.light, count: 1, sprite: 'spark', colour: ['#ffd98a', '#fff0b8', '#ffb45e'], speed: 0.25, push: new Vector3(0, -0.35, 0), size: 0.12, life: 0.7, drag: 2, swirl: 2 });
 
     show.update(dt, camera, at);
     particles.update(dt);

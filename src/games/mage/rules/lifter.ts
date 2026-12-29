@@ -7,6 +7,8 @@ export interface Loose {
   y: number;
   goal: { x: number; y: number };
   done: boolean;
+  /** Half of its size as the player sees it, so a long beam can be caught at its end. */
+  half?: { x: number; y: number };
 }
 
 export interface LiftHand {
@@ -24,6 +26,7 @@ const REACH: Record<Difficulty, { grab: number; snap: number; hold: number }> = 
   big: { grab: 0.55, snap: 0.55, hold: 0.45 },
 };
 const FORGET = 1.2;
+const PATIENCE = 0.7;
 
 /** Resting a hand on a thing lifts it. It then follows the hand and jumps into its place when it comes near. */
 export class Lifter {
@@ -60,7 +63,7 @@ export class Lifter {
     for (const thing of this.things) {
       if (thing.done) continue;
       for (const hand of hands) {
-        const far = Math.hypot(hand.x - thing.x, hand.y - thing.y);
+        const far = Math.hypot(Math.max(0, Math.abs(hand.x - thing.x) - (thing.half?.x ?? 0)), Math.max(0, Math.abs(hand.y - thing.y) - (thing.half?.y ?? 0)));
         if (far < reach.grab && (!best || far < best.far)) best = { thing, hand, far };
       }
     }
@@ -72,6 +75,19 @@ export class Lifter {
     this.held = best.thing;
     this.lost = 0;
     return [{ type: 'lift', thing: best.thing }];
+  }
+}
+
+export type LiftStep = 'raise' | 'lift' | 'carry';
+
+/** What the player should do next. A hand that is lost for a moment changes nothing. */
+export class LiftGuide {
+  private unseen = Infinity;
+
+  update(dt: number, seen: boolean, held: boolean): LiftStep {
+    this.unseen = seen ? 0 : this.unseen + dt;
+    if (held) return 'carry';
+    return this.unseen > PATIENCE ? 'raise' : 'lift';
   }
 }
 

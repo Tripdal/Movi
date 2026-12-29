@@ -64,7 +64,7 @@ runs the guided test and replays files.
 Gesture thresholds: `JUMP`, `DUCK`, `DODGE` in `bodyGestures.ts`, `SWING`, `PUSH`, `HANDS_UP` in `armGestures.ts`,
 run detection in `runDetector.ts`, smoothing in `poseSmoother.ts`, drift in `neutralPose.ts`.
 Drawing: `DRAWING` in `airDrawing.ts`, `RECOGNISER` in `recogniser.ts`. Props: `LIGHT` in `light.ts`, `BLADE` in `blade.ts`.
-Sword: `SWORD` in `airSword.ts`. Emberwick: `RULES` in `battle.ts`, `REACH` in `lifter.ts`. Dash & Bonk: `COURSE` in `course.ts`,
+Sword: `SWORD` in `airSword.ts`. Emberwick: `RULES` in `battle.ts`, `REACH` in `lifter.ts`, the magic light in `view/wisp.ts`. Dash & Bonk: `COURSE` in `course.ts`,
 `RULES` in `run.ts`, `STEERING` in `moves.ts`. Tumbletails: `CARE` in `care.ts`, visit lengths in `visit.ts`,
 views and fur layers in `game.ts`. Graphics levels: `QUALITY` in `quality.ts`.
 

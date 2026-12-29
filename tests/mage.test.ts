@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Kindness } from '../src/engine/kindness';
 import { Battle, type BattleEvent, type BodyNow } from '../src/games/mage/rules/battle';
-import { Lifter, type Loose } from '../src/games/mage/rules/lifter';
+import { LiftGuide, Lifter, type Loose } from '../src/games/mage/rules/lifter';
 import { atHand, feared, QUEST, SPELLS, spellOf, STARTER, type SpellId } from '../src/games/mage/rules/spells';
 import { BUILDINGS, nextPiece, pay, place, spellbook, type VillageState } from '../src/games/mage/rules/village';
 
@@ -188,6 +188,26 @@ describe('telekinesis', () => {
     expect(log.x).toBeCloseTo(1.5, 0);
     expect(move(lifter, [[2.7, 0.8, 0.8]])).toContain('place');
     expect(log).toMatchObject({ x: 3, y: 1, done: true });
+  });
+
+  test('touching the end of a long beam is enough, not only its middle', () => {
+    const beam = { ...piece(), half: { x: 1.2, y: 0.15 } };
+    expect(move(new Lifter([beam], 'big'), [[1.5, 0, 0.8]])).toContain('lift');
+    expect(move(new Lifter([piece()], 'big'), [[1.5, 0, 0.8]])).toEqual([]);
+  });
+
+  test('the guide says what to do next: raise a hand, reach the thing, carry it', () => {
+    const guide = new LiftGuide();
+    expect(guide.update(1, false, false)).toBe('raise');
+    expect(guide.update(0.1, true, false)).toBe('lift');
+    expect(guide.update(0.1, true, true)).toBe('carry');
+  });
+
+  test('a hand that is lost for a moment does not change the guide', () => {
+    const guide = new LiftGuide();
+    guide.update(0.1, true, false);
+    expect(guide.update(0.3, false, false)).toBe('lift');
+    expect(guide.update(0.6, false, false)).toBe('raise');
   });
 
   test('passing over a thing does not lift it', () => {

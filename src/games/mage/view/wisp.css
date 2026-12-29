@@ -1,0 +1,19 @@
+.wisp { position: absolute; inset: 0; overflow: hidden; }
+.wisp > *, .wisp .way i { position: absolute; left: 0; top: 0; }
+.wisp .light { width: calc(var(--u) * 17); height: calc(var(--u) * 17); margin: calc(var(--u) * -8.5); transition: opacity 0.25s; }
+.wisp .light.away { opacity: 0; }
+.wisp .light svg { position: absolute; inset: 0; overflow: visible; filter: drop-shadow(0 0 calc(var(--u) * 0.6) rgb(90 40 10 / 0.75)); }
+.wisp .halo { position: absolute; inset: -60%; border-radius: 50%; background: radial-gradient(rgb(255 226 150 / 0.95), rgb(255 170 70 / 0.42) 34%, transparent 68%); mix-blend-mode: screen; animation: breathe 1.6s infinite ease-in-out; }
+.wisp .track, .wisp .fill { fill: none; stroke-width: 7; stroke-linecap: round; opacity: 0; transition: opacity 0.15s; }
+.wisp .catching :is(.track, .fill) { opacity: 1; }
+.wisp .track { stroke: rgb(255 246 226 / 0.5); }
+.wisp .fill { stroke: #fff; transform: rotate(-90deg); transform-origin: center; }
+.wisp .star { transform-origin: center; animation: turn 6s infinite linear; }
+.wisp .star path { fill: #ffd45e; stroke: #fff6d8; stroke-width: 1.5; transform-origin: center; transform: scale(1.45); }
+.wisp .star .far { fill: #ff9a3c; stroke: none; transform: rotate(45deg) scale(1.05); }
+.wisp .core { fill: #fffbe8; }
+.wisp .aim { width: calc(var(--u) * 24); height: calc(var(--u) * 24); margin: calc(var(--u) * -12); }
+.wisp .aim::before { content: ''; position: absolute; inset: 0; border: calc(var(--u) * 1) dashed #fff0b8; border-radius: 50%; filter: drop-shadow(0 0 calc(var(--u) * 0.8) #ff9a3c); animation: turn 9s infinite linear, breathe 1.2s infinite ease-in-out; }
+.wisp .way i { width: calc(var(--u) * 2); height: calc(var(--u) * 2); margin: calc(var(--u) * -1); border-radius: 50%; background: #fff3c8; box-shadow: 0 0 calc(var(--u) * 1.6) calc(var(--u) * 0.4) #ffab45; }
+@keyframes breathe { 50% { scale: 1.12; } }
+@keyframes turn { to { rotate: 1turn; } }

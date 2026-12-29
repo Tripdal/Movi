@@ -13,7 +13,7 @@ async function play(page: Page, done: () => Promise<boolean>): Promise<void> {
       const hud = document.querySelector<HTMLElement>('.emberwick')!;
       const { hidden, dataset } = hud.querySelector<HTMLElement>('.warning')!;
       const hint = hud.querySelector<HTMLElement>('.hint')!;
-      return { wants: hud.dataset['wants'] ?? '', warn: hidden ? '' : dataset['icon']!, thing: hud.dataset['thing'], hint: hint.hidden ? '' : hint.textContent };
+      return { wants: hud.dataset['wants'] ?? '', warn: hidden ? '' : dataset['icon']!, thing: hud.dataset['thing'], step: hud.dataset['step'], hint: hint.hidden ? '' : hint.textContent };
     });
     const dodge = DODGES[s.warn];
     if (dodge !== held) {
@@ -22,8 +22,8 @@ async function play(page: Page, done: () => Promise<boolean>): Promise<void> {
       held = dodge;
     }
     if (s.hint.includes('Wave')) await page.keyboard.press('KeyU', { delay: 900 });
-    else if (/hand on|glowing/.test(s.hint) && s.thing) {
-      const [x, y] = s.thing.split(';')[s.hint.includes('glowing') ? 1 : 0]!.split(',').map(Number);
+    else if (s.step && s.thing) {
+      const [x, y] = s.thing.split(';')[s.step === 'carry' ? 1 : 0]!.split(',').map(Number);
       await page.mouse.move(x! * page.viewportSize()!.width, y! * page.viewportSize()!.height);
     } else if (KEYS[s.wants] && !dodge && Date.now() > next) {
       next = Date.now() + 3500;
