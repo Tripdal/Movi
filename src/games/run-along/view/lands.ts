@@ -66,6 +66,8 @@ export interface Drift {
 }
 
 export interface Land {
+  /** Needs a lamp: for the raised hand and for the face at the finish. */
+  dark?: boolean;
   model: string | null;
   air: Atmosphere;
   grade: Grade;
@@ -181,7 +183,7 @@ export const LANDS: Record<LevelId, Land> = {
   },
 
   night: {
-    model: 'land-night', grade: GRADES.night, y: HEIGHTS.night, shine: 1.35,
+    model: 'land-night', dark: true, grade: GRADES.night, y: HEIGHTS.night, shine: 1.35,
     air: air('night', 0, { from: [5, 8, 4], colour: '#a9c8ff', power: 1.7 }, 0.92, { colour: '#24506e', towardsSun: '#4f86a8', near: 13, far: 78, height: 10 }),
     ground: { base: 'moss', baseNormal: 'grass_n', path: 'nightpath', pathNormal: 'forest_n', wild: 'forest', scale: { base: 3.2, path: 3.6, wild: 3.4 }, tint: '#ffffff', pathTint: '#f2ecff', wildTint: '#9aa6d8', share: wild(6, 15, 0.8) },
     horizon: [
@@ -202,7 +204,7 @@ export const LANDS: Record<LevelId, Land> = {
   },
 
   mine: {
-    model: 'land-mine', grade: GRADES.night, y: HEIGHTS.mine, shine: 1.2,
+    model: 'land-mine', dark: true, grade: GRADES.night, y: HEIGHTS.mine, shine: 1.2,
     air: air('cave', 0, { from: [-4, 9, 5], colour: '#ffdcb8', power: 2.1 }, 1.55, { colour: '#4a3f86', towardsSun: '#6a58a8', near: 12, far: 88, height: 60 }),
     ground: { base: 'cave', baseNormal: 'dirt_n', path: 'cave', pathNormal: 'dirt_n', wild: 'caverock', scale: { base: 3.6, path: 2.9, wild: 4 }, tint: '#ffffff', pathTint: '#ffdfc0', wildTint: '#ffffff', share: (x, z) => smooth(caveWide(z) - 3, caveWide(z) - 1, Math.abs(offRoad(x, z))), half: 16 },
     horizon: [], cave: { tint: '#ffffff' },
@@ -246,7 +248,7 @@ export const LANDS: Record<LevelId, Land> = {
   roofs: {
     model: 'land-roofs', grade: GRADES.warm, y: HEIGHTS.roofs, shine: 1.25,
     air: air('roofs', 0, { from: [-7, 6, -3], colour: '#ffc48a', power: 3.6 }, 1.12, { colour: '#dc9aa4', towardsSun: '#ffd49c', near: 16, far: 92, height: 12 }),
-    ground: { base: 'cobble', baseNormal: 'cobble_n', path: 'rooftile', pathNormal: 'rooftile_n', wild: 'plaster', scale: { base: 3.6, path: 3.1, wild: 4 }, tint: '#a884a8', pathTint: '#ffffff', wildTint: '#f2d6c0', share: () => 0, way: (x, z) => (Math.abs(offRoad(x, z)) < 4.02 ? 1 : 0), cliffs: true, bend: true, cells: 32 },
+    ground: { base: 'cobble', baseNormal: 'cobble_n', path: 'rooftile', pathNormal: 'rooftile_n', wild: 'plaster', scale: { base: 3.6, path: 3.1, wild: 4 }, tint: '#a884a8', pathTint: '#8d8496', wildTint: '#f2d6c0', share: () => 0, way: (x, z) => (Math.abs(offRoad(x, z)) < 4.02 ? 1 : 0), cliffs: true, bend: true, cells: 32 },
     horizon: [
       { distance: 168, height: 30, colour: '#b884ae', foot: '#e8aca4' },
       { distance: 138, height: 13, colour: '#a06c9c', foot: '#d6959c' },
@@ -315,7 +317,7 @@ export const LANDS: Record<LevelId, Land> = {
     ],
     rows: [],
     stands: [{ part: 'dome', z: -30, off: 8.6, room: 4, size: 1.2 }, { part: 'dome', z: -37.5, off: 11, room: 3.5 }, { part: 'rocket', z: -86, off: -9, room: 3.5, size: 1.1 }, { part: 'dome', z: -150, off: -9, room: 4, size: 1.25 }, { part: 'rocket', z: -212, off: 9.5, room: 3.5 }],
-    far: [{ part: 'planet', at: [-44, 40, -138], size: 1.25, turn: 0.4, spins: 0.02 }, { part: 'ufo', at: [9, 7.5, -26], size: 0.9, floats: 1, spins: 0.9 }],
+    far: [{ part: 'planet', at: [-50, 27, -138], size: 1.25, turn: 0.4, spins: 0.02 }, { part: 'ufo', at: [9, 7.5, -26], size: 0.9, floats: 1, spins: 0.9 }],
     drift: { rate: 5, high: [0.4, 4], what: [{ sprite: 'spark', colour: ['#ffffff', '#c8d0ff', '#ffe0a8'], size: 0.13, life: 2.4, speed: 0.1, alpha: 0.9 }] }, dust: '#d0d2f4',
   },
 };

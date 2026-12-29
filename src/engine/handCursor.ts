@@ -20,6 +20,7 @@ export class HandCursor {
   private readonly ring: SVGCircleElement;
   private readonly timer = new HoldTimer<HTMLElement>(HOLD_SECONDS);
   private side: Side = 'right';
+  private wasActive = false;
   private hovered: HTMLElement | null = null;
   private readonly point = new SmoothPoint();
 
@@ -39,15 +40,18 @@ export class HandCursor {
     const hand = active && this.input.state.tracked ? this.raisedHand() : null;
     this.element.hidden = hand === null;
     let over: HTMLElement | null = null;
+    let at: { x: number; y: number } | null = null;
     if (!hand) this.point.reset();
     if (hand) {
-      const at = this.point.follow(dt, handOnScreen(hand, this.side));
+      at = this.point.follow(dt, handOnScreen(hand, this.side));
       const x = Math.min(0.99, Math.max(0.01, at.x)) * window.innerWidth;
       const y = Math.min(0.99, Math.max(0.01, at.y)) * window.innerHeight;
       this.element.style.transform = `translate(${x}px, ${y}px)`;
       over = document.elementFromPoint(x, y)?.closest<HTMLElement>('button:not(:disabled)') ?? null;
     }
-    const { target, progress, pressed } = this.timer.update(over, dt);
+    if (active && !this.wasActive && at) this.timer.settle(at);
+    this.wasActive = active;
+    const { target, progress, pressed } = this.timer.update(over, dt, at);
     if (target !== this.hovered) {
       this.hovered?.classList.remove('held');
       target?.classList.add('held');

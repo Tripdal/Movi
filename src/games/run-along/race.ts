@@ -537,7 +537,7 @@ export async function createRace({ context, quality, level, hud, sounds, music, 
 
     props.light = run.light;
     props.update(dt, run.distance, at.z);
-    twists.update({ dt, run, hero, at, running, spread: wings });
+    twists.update({ dt, run, hero, at, running, finish: view === FINISH, spread: wings });
     particles.update(dt);
     shake = damp(shake, 0, 7, dt);
     // The camera keeps its distance along the path exactly and is soft in everything else.

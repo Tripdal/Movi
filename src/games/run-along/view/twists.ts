@@ -1,4 +1,4 @@
-import { Group, MathUtils, PointLight, Vector3, type MeshStandardMaterial, type Scene } from 'three';
+import { AdditiveBlending, CanvasTexture, Group, MathUtils, PointLight, Sprite, SpriteMaterial, Vector3, type MeshStandardMaterial, type Scene } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Particles } from '../../../engine/fx/particles';
 import type { Hero } from '../../../engine/hero/hero';
@@ -17,21 +17,37 @@ export interface Moment {
   /** Where the hero stands on the ground. */
   at: Vector3;
   running: boolean;
+  /** The hero has turned round and shows the face. */
+  finish: boolean;
   /** Both arms are out. */
   spread: boolean;
 }
 
 const BOULDER = 1.02;
 
+/** A small hot middle in a wide soft light. */
+function halo(): CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const c = canvas.getContext('2d')!;
+  const light = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [at, colour] of [[0, 'rgb(255 236 170 / 0.95)'], [0.1, 'rgb(255 214 110 / 0.8)'], [0.2, 'rgb(255 176 50 / 0.4)'], [0.5, 'rgb(255 140 30 / 0.12)'], [1, 'rgb(255 160 60 / 0)']] as const) light.addColorStop(at, colour);
+  c.fillStyle = light;
+  c.fillRect(0, 0, 128, 128);
+  return new CanvasTexture(canvas);
+}
+
 /** The things that belong to one level only: sledge, wings, light, boulder, falling stars and a volcano that coughs. */
 export class Twists {
   private readonly parts = new Map<string, Group>();
   private readonly lamp: PointLight | null = null;
+  private readonly orb = new Sprite();
   private readonly meteors: { group: Group; speed: Vector3; live: boolean }[] = [];
   /** Metres between the hero and the boulder. */
   private gap = 30;
   private rolling = false;
   private open = 0;
+  private glow = 0;
   private wait = 3;
   private beat = 0;
   private t = 0;
@@ -57,11 +73,14 @@ export class Twists {
     this.meteors = take('meteor', 3).map((group) => ({ group, speed: new Vector3(), live: false }));
     for (const m of shared.values()) {
       if (m.name.startsWith('toy') || m.name.startsWith('stripes')) characterLook(m, '#fff4d6', 0.4);
+      if (m.name.startsWith('feather') || m.name.startsWith('wing')) characterLook(m, '#ffffff', 0.8);
       if (m.name.startsWith('glow') && land.shine) m.emissiveIntensity = land.shine;
     }
-    if (own?.scene.getObjectByName('glowflower')) {
+    if (land.dark) {
       this.lamp = new PointLight('#ffe6a8', 0, 16, 1.5);
-      scene.add(this.lamp);
+      this.orb.material = new SpriteMaterial({ map: halo(), blending: AdditiveBlending, depthWrite: false, transparent: true });
+      this.orb.renderOrder = 13;
+      scene.add(this.lamp, this.orb);
     }
   }
 
@@ -148,16 +167,25 @@ export class Twists {
   }
 
   /** A raised hand carries a little sun. */
-  private light({ run, hero, dt }: Moment): void {
+  private light({ run, hero, dt, finish }: Moment): void {
     if (!this.lamp) return;
+    if (finish) {
+      this.orb.visible = false;
+      this.lamp.position.copy(hero.head).add(new Vector3(1.1, 0.5, -1.7));
+      this.lamp.intensity = damp(this.lamp.intensity, 9, 2, dt);
+      return;
+    }
     const hand = hero.hands.left.y > hero.hands.right.y ? hero.hands.left : hero.hands.right;
     const { light } = run;
-    this.lamp.position.copy(hand).add(new Vector3(0, 0.28, -0.1));
-    this.lamp.intensity = damp(this.lamp.intensity, light * 26, 8, dt);
+    const orb = this.orb.position.copy(hand).add(new Vector3(0, 0.24, -0.05));
+    // The light itself hangs a little in front, so it falls on the way and not only on the hair.
+    this.lamp.position.copy(orb).add(new Vector3(0, 0.7, -1.5));
+    this.lamp.intensity = damp(this.lamp.intensity, light * 42, 8, dt);
+    this.glow = damp(this.glow, light * 1.7, 9, dt);
+    this.orb.scale.setScalar(this.glow * (1 + Math.sin(this.t * 9) * 0.05));
+    this.orb.visible = this.glow > 0.05;
     if (light < 0.06) return;
-    const at = this.lamp.position.clone();
-    this.particles.burst({ at, count: 1, sprite: 'glow', colour: '#ffe9a8', size: 0.55 + light * 0.75, grow: 1, life: 0.09, speed: 0, alpha: 0.8 });
-    this.particles.burst({ at, count: 1, sprite: 'glow', colour: '#fffbe6', size: 0.3, grow: 1, life: 0.09, speed: 0 });
+    const at = orb.clone();
     if (Math.random() < dt * 20 * light) this.particles.burst({ at, count: 1, sprite: 'spark', colour: ['#fff2a0', '#d8ffb0'], size: 0.16, life: 0.8, speed: 0.9, drag: 1, swirl: 1.5 });
   }
 

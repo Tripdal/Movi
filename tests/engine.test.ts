@@ -108,6 +108,27 @@ describe('hold to press', () => {
     expect(timer.update('play', 0.05).progress).toBeGreaterThan(0.4);
   });
 
+  test('a button that appears under a resting hand waits until the hand moves', () => {
+    const timer = new HoldTimer<string>(1);
+    const here = { x: 0.5, y: 0.5 };
+    timer.update('place', 1, here);
+    // The next menu opens and one of its buttons is exactly where the hand still is.
+    for (let i = 0; i < 30; i++) expect(timer.update('speed', 0.1, { x: 0.5 + (i % 2) * 0.02, y: 0.5 }).pressed).toBeNull();
+    timer.update('speed', 0.1, { x: 0.6, y: 0.5 });
+    expect(timer.update('speed', 1, here).pressed).toBe('speed');
+  });
+  test('a hand that is already up when the menu opens has to move first', () => {
+    const timer = new HoldTimer<string>(1);
+    timer.settle({ x: 0.5, y: 0.5 });
+    expect(timer.update('place', 1, { x: 0.52, y: 0.5 }).pressed).toBeNull();
+    expect(timer.update('place', 1, { x: 0.3, y: 0.5 }).pressed).toBe('place');
+  });
+  test('a hand that was taken down may press the same place again', () => {
+    const timer = new HoldTimer<string>(1);
+    timer.update('place', 1, { x: 0.5, y: 0.5 });
+    timer.update(null, 1);
+    expect(timer.update('speed', 1, { x: 0.5, y: 0.5 }).pressed).toBe('speed');
+  });
   test('moving to another button starts again', () => {
     const timer = new HoldTimer<string>(1);
     for (let i = 0; i < 15; i++) timer.update('play', 0.05);
