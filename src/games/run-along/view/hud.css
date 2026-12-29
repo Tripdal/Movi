@@ -14,6 +14,14 @@
 .dash .hint strong { text-shadow: none; }
 .dash .hint .icon { width: calc(var(--u) * 14); color: #e8482a; }
 
+.dash .hint.low { top: auto; bottom: calc(var(--u) * 6); }
+.dash .dance { position: absolute; left: 50%; top: calc(var(--u) * 11); translate: -50% 0; display: flex; gap: calc(var(--u) * 1.6); padding: calc(var(--u) * 1.2) calc(var(--u) * 2.4); border-radius: calc(var(--u) * 5); background: rgb(58 30 74 / 0.6); }
+.dash .dance[hidden] { display: none; }
+.dash .dance .icon { width: calc(var(--u) * 11); padding: calc(var(--u) * 1.4); border-radius: 50%; color: #fff; background: rgb(255 255 255 / 0.18); }
+.dash .dance .now { color: var(--deep); background: var(--sun); scale: 1.16; }
+.dash .dance .done { background: #2fae6b; }
+.dash .dance .off { background: #ff5a36; }
+
 .dash .warning { position: absolute; left: 50%; top: 27%; transform: translate(-50%, -50%); display: grid; place-items: center; width: calc(var(--u) * 24); height: calc(var(--u) * 24); border-radius: 50%; color: #fff; background: radial-gradient(#ff5a36 0 61%, #fff 61.5% 65%, transparent 65.5%), conic-gradient(#ff5a36 calc(var(--left, 1) * 360deg), rgb(255 255 255 / 0.75) 0); box-shadow: 0 calc(var(--u) * 1) calc(var(--u) * 3) rgb(22 64 95 / 0.45); transition: left 0.15s; }
 .dash .warning .icon { width: 58%; }
 .dash .warning.good { color: #fff; background: radial-gradient(#2fae6b 0 61%, #fff 61.5% 65%, #2fae6b 65.5%); }
@@ -30,6 +38,8 @@
 .dash .sum { display: flex; align-items: center; gap: calc(var(--u) * 1.5); font-size: calc(var(--u) * 9); }
 .dash .sum .icon { width: calc(var(--u) * 12); }
 .dash .go { min-width: calc(var(--u) * 46); min-height: calc(var(--u) * 18); justify-content: center; font-size: calc(var(--u) * 7); color: var(--deep); background: var(--sun); box-shadow: 0 calc(var(--u) * 1.2) 0 #d98a1c; }
+.dash .choices { display: flex; flex-direction: column; gap: calc(var(--u) * 3); }
+.dash .go.second { min-height: calc(var(--u) * 15); color: #fff; background: #2f9e92; box-shadow: 0 calc(var(--u) * 1.2) 0 #1d6f66; }
 .dash .go .icon { width: calc(var(--u) * 12); height: calc(var(--u) * 12); }
 
 .dash .curtain { position: absolute; inset: -2px; background: #58c4f0; opacity: 0; transition: opacity 0.6s; }

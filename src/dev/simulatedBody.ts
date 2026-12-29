@@ -25,6 +25,7 @@ export const SIMULATED_KEYS: [string, string][] = [
   ['↓', 'duck'],
   ['R', 'run (Shift: fast)'],
   ['U', 'hands up'],
+  ['W', 'arms out like wings'],
   ['F', 'push'],
   ['X / C', 'swing with the right / left hand'],
   ['V / B', 'swing down / up'],
@@ -155,6 +156,8 @@ export class SimulatedBody {
       tau = this.drawing.t < LIFT_S ? 0.07 : 0.012;
     } else if (this.keys.has('KeyU')) {
       target = ARMS.up(side);
+    } else if (this.keys.has('KeyW')) {
+      target = ARMS.side(side);
     } else if (this.keys.has('KeyF')) {
       target = this.pushTime < 0.2 ? ARMS.chest(side) : ARMS.forward(side);
       tau = 0.06;

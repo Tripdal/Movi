@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { evaluate, type Report } from '../src/dev/evaluate';
 import { parseRecording, Recorder, serialise } from '../src/dev/recording';
+import { spread } from '../src/games/run-along/rules/run';
 import { SimulatedBody } from '../src/dev/simulatedBody';
 import { GUIDED_TEST, guidedLabels } from '../src/dev/guidedTest';
 import { standing, type BodyPose } from '../src/dev/syntheticBody';
@@ -136,6 +137,18 @@ describe('simulated input', () => {
     body.keyDown('KeyR');
     for (let i = 0; i < 90; i++) tracker.process(body.frame((i * 1000) / 30, 1 / 30));
     expect(tracker.state.runIntensity).toBeGreaterThan(0.4);
+  });
+  test.each([['KeyW', true], ['KeyR', false], ['KeyU', false], ['', false]])('wings with %s: %s', (key, wings) => {
+    const body = new SimulatedBody();
+    const tracker = new PlayerTracker();
+    tracker.setProfile(body.profile());
+    if (key) body.keyDown(key);
+    let open = 0;
+    for (let i = 0; i < 90; i++) {
+      tracker.process(body.frame((i * 1000) / 30, 1 / 30));
+      if (i >= 30 && spread({ hands: [tracker.state.hands.left, tracker.state.hands.right].filter((h) => h.visible) })) open++;
+    }
+    expect(open).toBe(wings ? 60 : 0);
   });
 });
 

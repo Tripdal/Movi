@@ -39,6 +39,8 @@ export const GESTURE_ICONS = {
     `${head(22, 18)}<path d="M23 29v14M23 31l-9 11M23 31L39 18M23 43l-7 16M23 43l7 16"/><path d="M51 2l2.600 6.400L60 11l-6.400 2.600L51 20l-2.600-6.400L42 11l6.400-2.600z" fill="currentColor" stroke-width="2"/>`,
   ),
   handsUp: svg(`${head(32, 21)}<path d="M32 33v11M32 34L18 9M32 34L46 9M32 44l-6 15M32 44l6 15"/>`),
+  /** Both arms are wings. */
+  wings: svg(`${head(32, 14)}<path d="M32 25v17M32 28L10 23M32 28l22-5M32 42l-6 16M32 42l6 16"/>${motion('M8 34c4 4 9 4 13 1M56 34c-4 4-9 4-13 1')}`),
   push: svg(
     `${head(21, 12)}<path d="M20 23l1 17M21 26h21M21 31l20 1M21 40l-8 17M21 40l8 17"/>${motion('M50 20c4 5 4 14 0 19M57 15c6 8 6 21 0 29')}`,
   ),

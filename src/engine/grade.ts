@@ -37,7 +37,12 @@ export function installGrade({ exposure, shadows, highlights, saturation, contra
   }`;
 }
 
-export const GRADES: Record<'evening' | 'day', Grade> = {
+export const GRADES: Record<'evening' | 'day' | 'warm' | 'sweet' | 'night' | 'fire' | 'cold', Grade> = {
   evening: { exposure: 1.12, shadows: [0.006, 0.008, 0.022], highlights: [1.04, 1.0, 0.93], saturation: 1.12, contrast: 1.06 },
   day: { exposure: 1.0, shadows: [0.008, 0.012, 0.024], highlights: [1.02, 1.0, 0.97], saturation: 1.1, contrast: 1.05 },
+  warm: { exposure: 1.02, shadows: [0.020, 0.010, 0.016], highlights: [1.04, 1.0, 0.92], saturation: 1.12, contrast: 1.06 },
+  sweet: { exposure: 1.02, shadows: [0.022, 0.010, 0.024], highlights: [1.02, 0.99, 1.0], saturation: 1.14, contrast: 1.02 },
+  night: { exposure: 1.18, shadows: [0.004, 0.010, 0.026], highlights: [0.98, 1.0, 1.05], saturation: 1.16, contrast: 1.05 },
+  fire: { exposure: 1.1, shadows: [0.020, 0.006, 0.012], highlights: [1.05, 0.99, 0.90], saturation: 1.14, contrast: 1.07 },
+  cold: { exposure: 0.98, shadows: [0.008, 0.014, 0.034], highlights: [0.99, 1.0, 1.03], saturation: 1.1, contrast: 1.04 },
 };
