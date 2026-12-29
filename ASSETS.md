@@ -16,7 +16,7 @@ commercial use inside a web game. The in-game credits page lists what needs a cr
 ### Surfaces and skies from Poly Haven
 
 Licence of all of them: **CC0**. Poly Haven states on its [licence page](https://polyhaven.com/license) that all its assets
-are CC0 (read on 2026-12-27). Added 2026-12-26 and 2026-12-27. Changes to all of them: made smaller, painted over by
+are CC0 (read on 2026-12-27). Added 2026-12-26 to 2026-12-29. Changes to all of them: made smaller, painted over by
 `art/scripts/paint.py` (photo noise removed, colours pulled to our palette, tiles seamlessly), compressed.
 The download script takes them from the public Poly Haven API, no login needed.
 
@@ -24,26 +24,29 @@ The download script takes them from the public Poly Haven API, no login needed.
 |---|---|---|
 | [Bark Willow](https://polyhaven.com/a/bark_willow) | Dario Barresi, Dimitrios Savva | `bark` |
 | [Cobblestone Floor 08](https://polyhaven.com/a/cobblestone_floor_08) | Rob Tuytel | `cobble` |
-| [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) | Rob Tuytel | `forest` |
-| [Leafy Grass](https://polyhaven.com/a/leafy_grass) | Charlotte Baglioni | `grass`, `meadow` |
-| [Rock Face 03](https://polyhaven.com/a/rock_face_03) | Dario Barresi, Rico Cilliers | `rock` |
+| [Clay Roof Tiles 02](https://polyhaven.com/a/clay_roof_tiles_02) | Amal Kumar | `rooftile` |
+| [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) | Rob Tuytel | `forest`, `nightpath` |
+| [Leafy Grass](https://polyhaven.com/a/leafy_grass) | Charlotte Baglioni | `grass`, `meadow`, `moss` |
+| [Moon 01](https://polyhaven.com/a/moon_01) | Greg Zaal, Rico Cilliers, Jenelle van Heerden, Dario Barresi | `moon` |
+| [Rock Face 03](https://polyhaven.com/a/rock_face_03) | Dario Barresi, Rico Cilliers | `rock`, `caverock`, `redrock`, `basalt` |
 | [Rustic Stone Wall](https://polyhaven.com/a/rustic_stone_wall) | Dimitrios Savva | `wall` |
-| [Sand 01](https://polyhaven.com/a/sand_01) | Rob Tuytel | `sand` |
+| [Sand 01](https://polyhaven.com/a/sand_01) | Rob Tuytel | `sand`, `biscuit`, `redsand` |
 | [Slate Floor 02](https://polyhaven.com/a/slate_floor_02) | Dimitrios Savva | `slate` |
-| [Stony Dirt Path](https://polyhaven.com/a/stony_dirt_path) | eye-candy.xyz | `dirt` |
+| [Snow Field Aerial](https://polyhaven.com/a/snow_field_aerial) | Rob Tuytel | `snow`, `icing`, `cloud` |
+| [Stony Dirt Path](https://polyhaven.com/a/stony_dirt_path) | eye-candy.xyz | `dirt`, `cave`, `ash` |
 | [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks) | Dimitrios Savva, Rico Cilliers | `oak` |
 | [White Planks Clean](https://polyhaven.com/a/white_planks_clean) | Rob Tuytel | `plank` |
 | [White Rough Plaster](https://polyhaven.com/a/white_rough_plaster) | Rob Tuytel | `plaster` |
-| [Belfast Sunset (Pure Sky)](https://polyhaven.com/a/belfast_sunset_puresky) | Greg Zaal, Dimitrios Savva, Jarod Guest | `sky-emberwick` |
-| [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal, Jarod Guest | `sky-dash` |
+| [Belfast Sunset (Pure Sky)](https://polyhaven.com/a/belfast_sunset_puresky) | Greg Zaal, Dimitrios Savva, Jarod Guest | `sky-emberwick`, `-roofs`, `-lava`, `-cave`, `-space` |
+| [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal, Jarod Guest | `sky-dash`, `-beach`, `-snow`, `-candy`, `-canyon`, `-clouds`, `-night` |
 
 ## Made here
 
 - All 3D models: hero, Gloomlings, boss, magic sword, wand, dagger, village, trees, plants, hurdles, windmill, balloons,
-  six pets, the glove, and the food, toys, hats, basket and tub of Tumbletails.
+  the ten places of Dash & Bonk with everything in them, six pets, the glove, and the food, toys, hats, basket and tub of Tumbletails.
   Modelled, painted, rigged and exported by the Blender scripts in `art/scripts`. No model from anywhere else is used.
 - Leaves, faces, eyes, signs, particles and icons: drawn by our scripts or in code.
-- Home screen landscape. The four game pictures on it are taken from the games.
+- Home screen landscape. The four game pictures on it and the pictures of the places are taken from the games.
 - All sounds and music: synthesised in the browser (`src/engine/audio.ts`, `src/engine/music.ts` and the games).
 
 ## Rebuilding the art

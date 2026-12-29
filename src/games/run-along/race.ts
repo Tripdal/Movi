@@ -99,7 +99,12 @@ export async function createRace({ context, quality, level, hud, sounds, music, 
   const assets = new Assets(stage.renderer);
   const [world, heroModel, things, own] = await Promise.all([
     World.create(scene, stage.renderer, assets, quality, land), assets.model('hero-runner'), assets.model('dash'), land.model ? assets.model(land.model) : null,
-  ]);
+  ]).catch((reason: unknown) => {
+    // No connection: nothing half built stays behind.
+    assets.dispose();
+    stage.dispose();
+    throw reason;
+  });
   stage.sun = world.backdrop.sun;
   const hero = new Hero(heroModel, 'away');
   hero.root.rotation.order = 'YXZ';

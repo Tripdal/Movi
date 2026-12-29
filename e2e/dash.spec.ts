@@ -86,13 +86,22 @@ test('Dash & Bonk: back from the speeds to the places, and a surprise', async ({
 });
 
 const PLACES = ['beach', 'snow', 'candy', 'night', 'mine', 'canyon', 'roofs', 'sky', 'lava', 'moon'];
-for (const half of [PLACES.slice(0, 5), PLACES.slice(5)]) {
-  test(`Dash & Bonk: every place opens and can be run: ${half.join(', ')}`, async ({ page }) => {
+for (const level of PLACES) {
+  test(`Dash & Bonk: the place "${level}" opens and can be run`, async ({ page }) => {
     const check = watch(page);
-    for (const level of half) {
-      await start(page, { runs: 1 }, level, 'fast');
-      await play(page, async () => Number(await page.locator('.dash .way').evaluate((e) => e.style.getPropertyValue('--done'))) > 0.02);
-      check();
-    }
+    await start(page, { runs: 1 }, level, 'fast');
+    await play(page, async () => Number(await page.locator('.dash .way').evaluate((e) => (e as HTMLElement).style.getPropertyValue('--done'))) > 0.02);
+    check();
   });
 }
+
+test('Dash & Bonk: a place that cannot be downloaded leads back to the choice', async ({ page }) => {
+  await page.route('**/land-moon*.glb', (route) => route.abort());
+  await start(page, { runs: 1 }, 'beach', 'slow');
+  await page.reload();
+  await page.click('[data-id="game-run-along"]');
+  await page.click('[data-id="level-moon"]', { timeout: 90_000 });
+  await page.click('[data-id="speed-slow"]');
+  await expect(page.locator('[data-id="level-moon"]')).toBeVisible({ timeout: 40_000 });
+  await choose(page, 'beach', 'slow');
+});

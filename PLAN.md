@@ -94,6 +94,7 @@ first guesses. Each one is a single value or setting, listed under "To be decide
 | M5 | Battle mage: sword tracking, swings, blocks, close-up enemies |
 | M6 | Shadow: sneaking, sidesteps, daggers. Spellbook with more spells, up to 5 equipped |
 | M7 | Performance, sound, balancing, loading, error states, final art pass, licence check, rule check |
+| Ten places | Asked for on 29 December 2026: ten more levels for Dash & Bonk, each with its own trick, a menu for the place and one for the speed (slow, medium, fast) |
 | Tumbletails | Asked for on 28 December 2026: six pets, an in-game hand that follows the child's hand, eight things to do together, hats to unlock |
 
 ### What differs from the first brief
@@ -114,6 +115,10 @@ Each of these is a first guess, made without a child in front of the camera.
 | How exact must a drawing be? | generous | `RECOGNISER` in `recogniser.ts` |
 | How long is the warning before an attack or a hurdle? | per level | `RULES` in `battle.ts` and `run.ts` |
 | How fast is the run, how far apart are the hurdles? | per level | `COURSE` in `course.ts` |
+| How fast are slow, medium and fast? | 0.72, 1 and 1.38 of the difficulty's speed | `SPEEDS` in `course.ts` |
+| How far out must arms be to fly, how high a hand to give light? | arms nearly level, hand well above the shoulder | `RULES.wings`, `RULES.hand` in `run.ts` |
+| How long does the boulder take to catch somebody who stands still? | 5.5 s | `RULES.chase` in `run.ts` |
+| How far must a hand move before it can press in a new menu? | 7 % of the screen | `MOVED` in `holdTimer.ts` |
 | How far must a child step to change the lane? | half a torso | `STEERING` in `moves.ts` |
 | Which movement counts as a sword cut? | speed and length | `SWORD` in `airSword.ts` |
 | How deep must a small child crouch? | per level | `crouch` in both `RULES` |

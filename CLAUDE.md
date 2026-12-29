@@ -57,15 +57,16 @@ runs the guided test and replays files.
 - Test first for logic. A bug gets a failing test before the fix.
 - Look at screenshots yourself before calling anything finished.
 - `recordings/` holds body points of real children. It is ignored by git because this repository is public. Keep it so.
-- Commit after each working step.
+- Commit after each working step. The user asked (29 December 2026) not to build on GitHub after every change: put `[skip ci]` in the
+  message of every commit that is not the last one, and push once without it when the whole request is done.
 
 ## Where the numbers live
 
 Gesture thresholds: `JUMP`, `DUCK`, `DODGE` in `bodyGestures.ts`, `SWING`, `PUSH`, `HANDS_UP` in `armGestures.ts`,
 run detection in `runDetector.ts`, smoothing in `poseSmoother.ts` and, for lights and hands on the screen, `FOLLOW` in `smoothPoint.ts`, drift in `neutralPose.ts`.
 Drawing: `DRAWING` in `airDrawing.ts`, `RECOGNISER` in `recogniser.ts`. Props: `LIGHT` in `light.ts`, `BLADE` in `blade.ts`.
-Sword: `SWORD` in `airSword.ts`. Emberwick: `RULES` in `battle.ts`, `REACH` in `lifter.ts`, the magic light in `view/wisp.ts`. Dash & Bonk: `COURSE` in `course.ts`,
-`RULES` in `run.ts`, `STEERING` in `moves.ts`. Tumbletails: `CARE` in `care.ts`, visit lengths in `visit.ts`,
+Sword: `SWORD` in `airSword.ts`. Emberwick: `RULES` in `battle.ts`, `REACH` in `lifter.ts`, the magic light in `view/wisp.ts`. Dash & Bonk: `COURSE`, `SPEEDS`, `PARTS`, `FLIGHT` in `course.ts`,
+`RULES` in `run.ts`, `STEERING` in `moves.ts`, places `LANDS` in `view/lands.ts`, shape of the ground `HEIGHTS` in `view/terrain.ts`, flying heights `FLY` in `view/props.ts`. Tumbletails: `CARE` in `care.ts`, visit lengths in `visit.ts`,
 views and fur layers in `game.ts`. Graphics levels: `QUALITY` in `quality.ts`.
 
 Browser tests use `drawLess` (every 15th picture), because test machines have no graphics card. They say nothing about speed.

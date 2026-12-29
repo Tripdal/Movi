@@ -63,6 +63,22 @@ A sunny Saturday morning. Everything looks as if it would squeak when squeezed.
 - The Bonker, a wobbling clown skittle, is the mascot. It laughs and bobs, and it never looks dangerous.
 - One loop of 240 m with three moods: sunflower fields, blossoming orchard, hamlet with windmill. Balloons drift far behind.
 
+Every other place has the same shapes, the same red-white hazards and yellow coins, but one light, one main colour and one
+thing that exists nowhere else. From 3 metres it must be clear in a second where we are.
+
+| Place | Light and colour | Only here | Who bonks and cheers |
+|---|---|---|---|
+| Crab Beach | noon, sand and turquoise | waves that roll over the path | crabs |
+| Sledge Hill | cold morning, blue shadows | a ride on a sledge | snowmen |
+| Jelly Town | pink and mint | jelly that throws you up | sweets |
+| Firefly Forest | night, blue and violet | your raised hand is the lamp | mushrooms |
+| Crystal Mine | dark cave, glowing violet and cyan | walls you smash with a swing | mine folk |
+| Boulder Canyon | dusty orange afternoon | a boulder with eyes; the camera looks back | desert folk |
+| Dancing Roofs | sunset over a town | a row of dance steps | chimney folk |
+| Cloud Wings | white, sky blue, a rainbow | wings that open with your arms | storm clouds |
+| Hot Lava! | black rock, orange glow | stones to step on | dino corner |
+| Moon Leaps | violet, stars, a ringed planet | jumps that take two seconds | little aliens |
+
 ## Playground
 
 The village green of Dash & Bonk. Pim faces the child like a mirror, large and in the middle, on calm sand.

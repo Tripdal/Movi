@@ -11,7 +11,7 @@
 .dash-menu .place img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .dash-menu .place b { position: absolute; inset: auto 0 0; padding: calc(var(--u) * 3) calc(var(--u) * 1) calc(var(--u) * 1); font-size: calc(var(--u) * 3.9); font-weight: 900; line-height: 1; text-align: center; white-space: nowrap; background: linear-gradient(transparent, rgb(12 34 56 / 0.82) 60%); }
 .dash-menu .place .stars { position: absolute; top: calc(var(--u) * 1); right: calc(var(--u) * 1.2); display: flex; gap: calc(var(--u) * 0.3); }
-.dash-menu .place .stars .icon { width: calc(var(--u) * 4.4); color: rgb(12 34 56 / 0.4); }
+.dash-menu .place .stars .icon { width: calc(var(--u) * 4.4); color: rgb(12 34 56 / 0.55); }
 .dash-menu .place .stars .on { color: var(--sun); filter: drop-shadow(0 calc(var(--u) * 0.3) 0 rgb(12 34 56 / 0.6)); }
 .dash-menu .gift { display: grid; place-items: center; background: radial-gradient(#8f7be8, #5a49b8); }
 .dash-menu .gift .icon { width: calc(var(--u) * 13); margin-top: calc(var(--u) * -4); animation: dash-gift 1.6s infinite ease-in-out; }
@@ -20,7 +20,7 @@
 .dash-menu .behind { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(calc(var(--u) * 0.9)) brightness(0.68); }
 .dash-menu > :is(h2, .row, .dots) { position: relative; }
 .dash-menu > .button.round { position: absolute; left: calc(var(--u) * 3); bottom: calc(var(--u) * 4); width: calc(var(--u) * 15); height: calc(var(--u) * 15); color: var(--deep); }
-.dash-menu .row { display: flex; gap: calc(var(--u) * 5); }
+.dash-menu .row { display: flex; justify-content: center; gap: calc(var(--u) * 5); }
 .dash-menu .speed { display: grid; justify-items: center; align-content: center; gap: calc(var(--u) * 2); width: calc(var(--u) * 42); height: calc(var(--u) * 50); border-radius: calc(var(--u) * 5); color: #fff; background: linear-gradient(#7fd0a0, #3d9a6a); box-shadow: 0 0 0 calc(var(--u) * 0.9) #fff, 0 calc(var(--u) * 2) 0 calc(var(--u) * 0.6) rgb(10 38 62 / 0.45); }
 .dash-menu .speed.medium { background: linear-gradient(#6cc4f2, #2c84c4); }
 .dash-menu .speed.fast { background: linear-gradient(#ff9c6a, #e8482a); }

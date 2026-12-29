@@ -65,8 +65,12 @@ export const createGame: CreateGame = async (context) => {
       // One land at a time: two of them would need twice the memory of the graphics card.
       race?.dispose();
       race = null;
-      const next = await build(level);
-      if (gone) return next.dispose();
+      const next = await build(level).catch((reason: unknown) => {
+        console.warn('This place could not be loaded', reason);
+        return null;
+      });
+      if (gone) return next?.dispose();
+      if (!next) return choosePlace();
       next.setQuality(quality);
       next.resize(...size);
       // The first picture prepares all materials and takes long. The curtain is still down.
