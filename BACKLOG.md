@@ -44,3 +44,9 @@ Ideas for later, in this order. **Do not build any of it or prepare for it** unt
 - Accounts and payments
 - A version for schools
 - Using a phone as the camera
+
+## Tracking
+
+- **A fair comparison of pose models.** Only if real tries stay poor after the fixes of 30 December 2026. MediaPipe against MoveNet and
+  RTMPose, side by side on a page that runs on the family's own computer with the live camera, because recordings hold no pictures.
+  To measure: speed, phantoms, lost hands. Before that: check the licences of the code and of the weights, and that nothing is sent anywhere.
