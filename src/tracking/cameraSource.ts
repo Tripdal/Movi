@@ -1,6 +1,6 @@
 import { createBackend, type DetectorBackend } from './detectorBackend';
-import { FrameGate, ModelTuner, Rolling, Workload } from './timing';
-import type { ExtraWishes, ModelName, PoseFrame, PoseSource } from './types';
+import { FrameGate, ModelTuner, Pulse, Rolling, Workload } from './timing';
+import type { ExtraWishes, ModelName, PoseFrame, PoseSource, Strip } from './types';
 
 export type CameraProblem = 'refused' | 'missing' | 'busy' | 'unsupported' | 'insecure' | 'other';
 
@@ -49,7 +49,7 @@ export interface CameraInfo {
   fps: number;
 }
 
-type FrameMetadata = { captureTime?: number };
+type FrameMetadata = { captureTime?: number; presentedFrames?: number };
 
 /** The webcam as a source of poses. Pictures never leave this class except as landmarks and as the local preview. */
 export class CameraPoseSource implements PoseSource {
@@ -63,6 +63,8 @@ export class CameraPoseSource implements PoseSource {
   /** Search the whole picture for everybody, or just follow the person from the last frame. Set by the session. */
   everybody = true;
   wishes: ExtraWishes = {};
+  /** Where the player is, or null for the whole picture. Set by the session. */
+  focus: Strip | null = null;
   /** Judge the speed of the device only while playing. Calibration always searches for everybody, which is slower. */
   measuring = false;
   /** The camera was unplugged or taken away while running. */
@@ -74,6 +76,9 @@ export class CameraPoseSource implements PoseSource {
   private tuner = new ModelTuner();
   private stopped = false;
   private captureT = 0;
+  private readonly pictures = new Pulse();
+  private presented = 0;
+  private lastPicture = 0;
   private callback = 0;
 
   constructor(private readonly options: CameraOptions) {
@@ -97,6 +102,11 @@ export class CameraPoseSource implements PoseSource {
       height: this.video.videoHeight,
       fps: Math.round(settings?.frameRate ?? 0),
     };
+  }
+
+  /** Pictures per second that the camera really delivers. Many webcams promise 30 and give 15 when it is dim. */
+  get cameraFps(): number {
+    return this.pictures.rate(performance.now());
   }
 
   /** The camera that is really in use. */
@@ -174,6 +184,11 @@ export class CameraPoseSource implements PoseSource {
         // Chrome knows when the camera took the picture. That makes the measured latency honest.
         const capture = metadata.captureTime;
         this.captureT = capture !== undefined && capture <= now && now - capture < 1000 ? capture : now;
+        // The page may have been too busy to look at some of them.
+        const missed = Math.min(10, (metadata.presentedFrames ?? 0) - this.presented);
+        const last = this.lastPicture;
+        for (let i = 1; i < missed && this.presented > 0; i++) this.pictures.beat(last + ((now - last) * i) / missed);
+        this.presented = metadata.presentedFrames ?? 0;
         this.newFrame();
       });
       return;
@@ -185,6 +200,8 @@ export class CameraPoseSource implements PoseSource {
   }
 
   private newFrame(): void {
+    this.lastPicture = performance.now();
+    this.pictures.beat(this.lastPicture);
     this.waitForFrame();
     if (this.gate.offer()) void this.detect();
   }
@@ -196,7 +213,7 @@ export class CameraPoseSource implements PoseSource {
         backend = this.backend;
         if (this.stopped || !backend) return;
         this.workload.begin(performance.now());
-        const { t, poses, extras, ms } = await backend.detect(this.video, this.captureT, this.everybody, this.wishes);
+        const { t, poses, extras, ms } = await backend.detect(this.video, this.captureT, this.everybody, this.wishes, this.focus);
         if (this.stopped) return;
         this.workload.end(performance.now());
         this.detectMs.add(ms);
@@ -221,7 +238,7 @@ export class CameraPoseSource implements PoseSource {
     const prepare = async () => {
       const lighter = await createBackend({ ...this.detectorOptions(), model: 'lite' });
       // The first frame takes much longer than all others, so it happens before the swap.
-      if (!this.stopped) await lighter.detect(this.video, this.captureT, this.everybody, {});
+      if (!this.stopped) await lighter.detect(this.video, this.captureT, this.everybody, {}, null);
       return lighter;
     };
     prepare().then(

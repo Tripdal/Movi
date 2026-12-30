@@ -11,7 +11,7 @@ export interface DetectorOptions {
 export interface PoseDetector {
   readonly delegate: 'GPU' | 'CPU';
   /** `everybody` searches the whole picture. Otherwise the person from the last frame is followed, which is much faster. */
-  detect(image: ImageBitmap | HTMLVideoElement, t: number, everybody: boolean): RawLandmark[][];
+  detect(image: ImageBitmap | HTMLVideoElement | OffscreenCanvas, t: number, everybody: boolean): RawLandmark[][];
   close(): void;
 }
 

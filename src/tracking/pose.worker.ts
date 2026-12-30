@@ -1,10 +1,11 @@
 import { ExtraFinder } from './extraFinder';
 import { createHandDetector, createPoseDetector, type DetectorOptions, type PoseDetector } from './poseDetector';
-import type { ExtraWishes, FrameExtras, RawLandmark } from './types';
+import { Feed } from './feed';
+import type { ExtraWishes, FrameExtras, RawLandmark, Strip } from './types';
 
 export type WorkerRequest =
   | { type: 'init'; options: DetectorOptions }
-  | { type: 'frame'; image: ImageBitmap; t: number; everybody: boolean; wishes: ExtraWishes };
+  | { type: 'frame'; image: ImageBitmap | VideoFrame; t: number; everybody: boolean; wishes: ExtraWishes; focus: Strip | null };
 
 export type WorkerReply =
   | { type: 'ready'; delegate: 'GPU' | 'CPU' }
@@ -33,6 +34,7 @@ Object.defineProperty(self, 'ModuleFactory', {
 const reply = (message: WorkerReply) => self.postMessage(message);
 let detector: PoseDetector | null = null;
 let finder: ExtraFinder | null = null;
+const feed = new Feed();
 
 self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const message = event.data;
@@ -50,11 +52,18 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       return;
     }
     const start = performance.now();
-    const poses = detector.detect(message.image, message.t, message.everybody);
+    const { image } = message;
+    const [width, height] = 'displayWidth' in image ? [image.displayWidth, image.displayHeight] : [image.width, image.height];
+    const small = feed.prepare(image, width, height, message.focus);
+    const poses = detector.detect(small, message.t, message.everybody);
     // With several people in the picture it is not known yet which one plays.
     const player = poses.length === 1 ? poses[0] : undefined;
-    const extras = finder?.find(message.image, message.image.width, message.image.height, player, message.wishes);
-    message.image.close();
+    // Hands and swords are small, so they need all pixels. A light does not.
+    const detailed = message.wishes.grips || message.wishes.blade;
+    const extras = detailed
+      ? finder?.find(image, width, height, player, message.wishes)
+      : finder?.find(small, small.width, small.height, player, message.wishes);
+    image.close();
     reply({ type: 'result', t: message.t, poses, extras, ms: performance.now() - start });
   } catch (error) {
     reply({ type: 'error', message: error instanceof Error ? error.message : String(error) });

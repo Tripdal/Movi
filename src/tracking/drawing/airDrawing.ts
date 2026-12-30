@@ -118,6 +118,10 @@ export class AirDrawing implements DrawingInput {
   /** The last moments before a line begins, so its first corner is not cut off. */
   private before: Record<Side, (Point & { t: number })[]> = { left: [], right: [] };
 
+  /** Looking for a light costs time in every picture. While there is none, a few looks per second are enough. */
+  wantsLight = true;
+  private lookedAt = -Infinity;
+
   get line(): readonly Point[] {
     return this.strokes[this.hand]?.points ?? [];
   }
@@ -156,6 +160,8 @@ export class AirDrawing implements DrawingInput {
       if (stroke) this.follow(stroke, side, hand, at, pen, t, dt, emit);
     }
     this.choose(dt);
+    this.wantsLight = this.strategy === 'light' || this.proof.left.held || this.proof.right.held || t - this.lookedAt > 0.18;
+    if (this.wantsLight) this.lookedAt = t;
   }
 
   /** Shows the line of the hand that has moved further lately. */

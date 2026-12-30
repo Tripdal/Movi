@@ -4,7 +4,7 @@ import { t } from '../engine/i18n';
 import { ICONS } from '../engine/icons';
 import { Calibrator, type CalibrationHint } from '../tracking/calibration';
 import { CameraPoseSource } from '../tracking/cameraSource';
-import { assessLight, type Box, type LightQuality } from '../tracking/light';
+import { assessLight, slowCamera, type Box, type LightQuality } from '../tracking/light';
 import type { TrackingSession } from '../tracking/session';
 import { LM, type PoseFrame } from '../tracking/types';
 import { settings } from './settings';
@@ -117,7 +117,8 @@ export function setupScreen({ session, audio, onReady, onCamera, onHome }: Setup
     fill.setAttribute('y', String(830 - 800 * progress));
     if (judge && frame.t - lastLight > 700) {
       lastLight = frame.t;
-      const quality = judge(frame);
+      const light = judge(frame);
+      const quality = light === 'ok' && slowCamera(camera!.cameraFps, camera!.info?.fps ?? 0) ? 'slow' : light;
       lightHint.hidden = quality === 'ok';
       if (quality !== 'ok') lightHint.textContent = t(`setup.${quality}`);
     }

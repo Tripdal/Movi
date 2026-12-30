@@ -4,7 +4,7 @@ import { parseRecording, Recorder, serialise } from '../src/dev/recording';
 import { spread } from '../src/games/run-along/rules/run';
 import { SimulatedBody } from '../src/dev/simulatedBody';
 import { GUIDED_TEST, guidedLabels } from '../src/dev/guidedTest';
-import { standing, type BodyPose } from '../src/dev/syntheticBody';
+import { bodyLandmarks, standing, type BodyPose } from '../src/dev/syntheticBody';
 import type { PlayerEvent } from '../src/tracking/playerInput';
 import { PlayerTracker } from '../src/tracking/playerTracker';
 import { FrameGate, ModelTuner, Pulse, Rolling, SearchPolicy, Workload } from '../src/tracking/timing';
@@ -41,7 +41,7 @@ describe('recording', () => {
 
   test('contains no image data, only numbers and labels', () => {
     expect(Object.keys(JSON.parse(serialise(recording))).sort()).toEqual(
-      ['app', 'aspect', 'frames', 'labels', 'note', 'profile', 'version'].sort(),
+      ['app', 'aspect', 'frames', 'labels', 'note', 'profile', 'speed', 'version'].sort(),
     );
   });
 
@@ -56,8 +56,35 @@ describe('recording', () => {
     ]);
   });
 
-  test.each(['', '{}', '{"app":"movi","version":1}', '[1,2]'])('refuses a file that is not a recording: %s', (text) =>
-    expect(() => parseRecording(text)).toThrow(),
+  test('notes how fast everything was, so that a bad recording explains itself', () => {
+    const recorder = new Recorder(recording.profile, '');
+    recorder.frame({ ...recording.frames[0]!, t: 5000 });
+    recorder.measure(6000, {
+      camera: 15,
+      tracking: 10.04,
+      detection: 71.26,
+      picture: 58,
+      step: 2,
+      everybody: false,
+    });
+    const saved = parseRecording(serialise(recorder.finish()));
+    expect(saved.speed).toEqual([
+      {
+        t: 1000,
+        camera: 15,
+        tracking: 10,
+        detection: 71.3,
+        picture: 58,
+        step: 2,
+        everybody: false,
+      },
+    ]);
+    expect(parseRecording(serialise(recording)).speed).toEqual([]);
+  });
+
+  test.each(['', '{}', '{"app":"movi","version":1}', '[1,2]'])(
+    'refuses a file that is not a recording: %s',
+    (text) => expect(() => parseRecording(text)).toThrow(),
   );
 });
 
@@ -153,26 +180,128 @@ describe('simulated input', () => {
 });
 
 describe('looking for everybody or following one', () => {
-  const run = (policy: SearchPolicy, frames: number, people: number, status: 'none' | 'tracked' | 'missing') => {
+  const run = (
+    policy: SearchPolicy,
+    frames: number,
+    status: 'none' | 'tracked' | 'missing',
+  ) => {
     let everybody = true;
-    for (let i = 0; i < frames; i++) everybody = policy.next(people, status, 1 / 30);
+    for (let i = 0; i < frames; i++) everybody = policy.next(status, 1 / 30);
     return everybody;
   };
   test('looks for everybody while nobody is calibrated', () => {
-    expect(run(new SearchPolicy(), 200, 1, 'none')).toBe(true);
+    expect(run(new SearchPolicy(), 200, 'none')).toBe(true);
   });
   test('follows one when the player has been alone for a while', () => {
     const policy = new SearchPolicy();
-    expect(run(policy, 15, 1, 'tracked')).toBe(true);
-    expect(run(policy, 30, 1, 'tracked')).toBe(false);
+    expect(run(policy, 15, 'tracked')).toBe(true);
+    expect(run(policy, 30, 'tracked')).toBe(false);
   });
   test('looks for everybody again in the very next frame when the player is missing', () => {
     const policy = new SearchPolicy();
-    run(policy, 60, 1, 'tracked');
-    expect(run(policy, 1, 1, 'missing')).toBe(true);
+    run(policy, 60, 'tracked');
+    expect(run(policy, 1, 'missing')).toBe(true);
   });
-  test('keeps looking for everybody while a sibling is in the picture', () => {
-    expect(run(new SearchPolicy(), 200, 2, 'tracked')).toBe(true);
+  test('a sibling on the sofa does not make the tracking slow for the whole game', () => {
+    expect(run(new SearchPolicy(), 60, 'tracked')).toBe(false);
+  });
+  test('when following one goes wrong at once, it waits longer before it tries again', () => {
+    const policy = new SearchPolicy();
+    run(policy, 60, 'tracked');
+    run(policy, 5, 'missing');
+    expect(run(policy, 45, 'tracked')).toBe(true);
+    expect(run(policy, 45, 'tracked')).toBe(false);
+    run(policy, 5, 'missing');
+    expect(run(policy, 100, 'tracked')).toBe(true);
+  });
+  test('a player who jumps out of the picture after a good while is followed again soon', () => {
+    const policy = new SearchPolicy();
+    run(policy, 400, 'tracked');
+    run(policy, 5, 'missing');
+    expect(run(policy, 36, 'tracked')).toBe(false);
+  });
+});
+
+describe('where the detector has to look', () => {
+  test('the area holds the whole player with both arms, and not the sibling on the sofa', () => {
+    const tracker = new PlayerTracker();
+    const profile = calibrate();
+    tracker.setProfile(profile);
+    const rand = random(3);
+    expect(tracker.focus).toBeNull();
+    for (let t = 0; t < 1000; t += 33) {
+      tracker.process(
+        makeFrame(
+          { ...standing(), rightWrist: { x: 1.0, y: 0.2, z: 0.1 } },
+          t,
+          {
+            extraPeople: () => [
+              bodyLandmarks({ ...standing(1.0, 3), x: -1.5 }),
+            ],
+          },
+          rand,
+        ),
+      );
+    }
+    const { from, to } = tracker.focus!;
+    const [me, sibling] = [
+      bodyLandmarks({ ...standing(), rightWrist: { x: 1.0, y: 0.2, z: 0.1 } }),
+      bodyLandmarks({ ...standing(1.0, 3), x: -1.5 }),
+    ];
+    expect(Math.min(...me.map((p) => p.x))).toBeGreaterThan(from);
+    expect(Math.max(...me.map((p) => p.x))).toBeLessThan(to);
+    expect(sibling.every((p) => p.x < from || p.x > to)).toBe(true);
+  });
+  test('phantoms in both lower corners, as large as the player, neither take over nor get into the area', () => {
+    const tracker = new PlayerTracker();
+    tracker.setProfile(calibrate());
+    const rand = random(4);
+    // Furniture is taken for bodies now and then.
+    const phantom = (x: number) =>
+      bodyLandmarks({ ...standing(), x, squat: 0.9 });
+    const phantoms = [phantom(-1.45), phantom(1.45)];
+    let far = 0;
+    let lost = 0;
+    for (let t = 0; t < 8000; t += 100) {
+      const x = 0.15 * Math.sin(t / 700);
+      const hidden = t > 4000 && t < 4400;
+      const frame = makeFrame(
+        { ...standing(), x },
+        t,
+        { extraPeople: () => phantoms },
+        rand,
+      );
+      tracker.process(hidden ? { ...frame, poses: phantoms } : frame);
+      if (!tracker.state.tracked) lost++;
+      if (tracker.focus)
+        far = Math.max(
+          far,
+          Math.abs((tracker.focus.from + tracker.focus.to) / 2 - 0.5),
+        );
+    }
+    expect(far).toBeLessThan(0.12);
+    expect(lost).toBeLessThan(5);
+  });
+  test('there is no area while the player is not seen', () => {
+    const tracker = new PlayerTracker();
+    tracker.setProfile(calibrate());
+    for (let t = 0; t < 500; t += 33)
+      tracker.process(makeFrame(standing(), t, {}, random(1)));
+    expect(tracker.focus).not.toBeNull();
+    tracker.process({ t: 600, aspect: 16 / 9, poses: [] });
+    expect(tracker.focus).toBeNull();
+  });
+  test('a light is looked for now and then until there is one', () => {
+    const tracker = new PlayerTracker();
+    tracker.setProfile(calibrate());
+    Object.assign(tracker.drawing, { enabled: true, shapes: ['circle'] });
+    let looks = 0;
+    for (let t = 0; t < 3000; t += 33) {
+      tracker.process(makeFrame(standing(), t, {}, random(1)));
+      if (tracker.wishes.light) looks++;
+    }
+    expect(looks).toBeGreaterThan(10);
+    expect(looks).toBeLessThan(25);
   });
 });
 

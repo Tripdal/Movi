@@ -27,7 +27,8 @@ export class TrackingSession {
       if (source instanceof CameraPoseSource) {
         const { sight } = this.tracker;
         const dt = this.lastArrival === null ? 0 : (now - this.lastArrival) / 1000;
-        source.everybody = this.search.next(frame.poses.length, sight, Math.min(dt, 0.2));
+        source.everybody = this.search.next(sight, Math.min(dt, 0.2));
+        source.focus = source.everybody ? null : this.tracker.focus;
         source.measuring = sight !== 'none';
       }
       if (source.kind !== 'recording') this.latency.add(now - frame.t);

@@ -30,3 +30,11 @@ export function assessLight(rgba: Uint8ClampedArray, width: number, height: numb
   const background = outside.sum / outside.n;
   return person < 75 && background > person * 2.2 ? 'backlight' : 'ok';
 }
+
+/**
+ * In dim light most webcams expose every picture for longer and quietly deliver half of what they promise. Quick hands are
+ * then missed and blurred. Both numbers in pictures per second.
+ */
+export function slowCamera(real: number, promised: number): boolean {
+  return real > 0 && real < 20 && real < promised * 0.75;
+}

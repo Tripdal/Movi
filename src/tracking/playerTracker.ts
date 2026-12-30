@@ -8,7 +8,7 @@ import { NeutralPose } from './neutralPose';
 import { neutralState, type JointName, type PlayerEvent, type PlayerInput, type PlayerState } from './playerInput';
 import { PlayerLock } from './playerLock';
 import { PoseSmoother } from './poseSmoother';
-import { LM, type ExtraWishes, type ImagePoint, type PoseFrame } from './types';
+import { LM, type ExtraWishes, type ImagePoint, type PoseFrame, type Strip } from './types';
 
 const JOINTS: Record<Exclude<JointName, 'head'>, number> = {
   leftShoulder: LM.leftShoulder,
@@ -24,6 +24,11 @@ const JOINTS: Record<Exclude<JointName, 'head'>, number> = {
   leftAnkle: LM.leftAnkle,
   rightAnkle: LM.rightAnkle,
 };
+
+/** Room around the player that the detector still sees, in torso lengths. Arms and steps are quicker than the camera. */
+const ROOM = 0.7;
+/** The area shrinks slowly, because an arm that was out a moment ago will be out again. Seconds. */
+const SHRINK = 1.5;
 
 /** The whole path from raw landmarks to `PlayerInput`. Has no idea whether they come from a camera, a file or keys. */
 export class PlayerTracker implements PlayerInput {
@@ -43,10 +48,13 @@ export class PlayerTracker implements PlayerInput {
   /** Smoothed landmarks of the player in mirrored image space. For the debug overlay only. */
   debugPoints: BodyPoint[] | null = null;
 
+  /** Where the player is. Everything beside it can be hidden from the detector. Null while the player is not seen. */
+  focus: Strip | null = null;
+
   /** What the camera should look for besides the body, following what the game has switched on. */
   get wishes(): ExtraWishes {
     const { enabled, strategy } = this.drawing;
-    return { grips: enabled && strategy === 'grip', light: enabled && strategy !== 'grip', blade: this.sword.wish };
+    return { grips: enabled && strategy === 'grip', light: enabled && strategy !== 'grip' && this.drawing.wantsLight, blade: this.sword.wish };
   }
 
   onEvent(listener: (event: PlayerEvent) => void): () => void {
@@ -72,6 +80,7 @@ export class PlayerTracker implements PlayerInput {
     this.profile = null;
     this.lock = null;
     this.sight = 'none';
+    this.focus = null;
     this.debugPoints = null;
     Object.assign(this.state, neutralState());
   }
@@ -90,6 +99,7 @@ export class PlayerTracker implements PlayerInput {
     this.sight = found.status === 'tracked' ? 'tracked' : 'missing';
     if (found.status !== 'tracked') {
       this.debugPoints = null;
+      this.focus = null;
       if (found.status === 'lost') this.reportLost(frame.t);
       return;
     }
@@ -98,6 +108,7 @@ export class PlayerTracker implements PlayerInput {
       this.emit({ type: 'playerFound', t: frame.t });
     }
 
+    this.look(found.points, frame.aspect, dt);
     const points = this.smoother.next(found.points, dt, this.neutral.torso);
     this.debugPoints = points;
     const m = measure(points);
@@ -117,6 +128,20 @@ export class PlayerTracker implements PlayerInput {
     }
     this.updateJoints(points, this.neutral);
     this.neutral.update(m, this.body.verticalSpeed, this.body.isAirborne, dt);
+  }
+
+  private look(points: BodyPoint[], aspect: number, dt: number): void {
+    const seen = points.filter((p) => p.confidence > 0.3).map((p) => p.x);
+    if (seen.length === 0) return;
+    const room = ROOM * this.neutral!.torso;
+    // The points are mirrored, the picture is not.
+    const next = { from: 1 - (Math.max(...seen) + room) / aspect, to: 1 - (Math.min(...seen) - room) / aspect };
+    const k = this.focus ? 1 - Math.exp(-dt / SHRINK) : 1;
+    const { from, to } = this.focus ?? next;
+    this.focus = {
+      from: next.from < from ? next.from : from + (next.from - from) * k,
+      to: next.to > to ? next.to : to + (next.to - to) * k,
+    };
   }
 
   /** The camera has stopped delivering pictures. Better to say so than to leave the hero frozen. */

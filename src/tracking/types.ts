@@ -44,6 +44,12 @@ export interface ExtraWishes {
   blade?: boolean | number;
 }
 
+/** The part of the picture between two places from left to right, 0..1 of the unmirrored image. */
+export interface Strip {
+  from: number;
+  to: number;
+}
+
 export interface PoseSource {
   readonly kind: 'camera' | 'recording' | 'simulated';
   /** Called once per processed frame. */

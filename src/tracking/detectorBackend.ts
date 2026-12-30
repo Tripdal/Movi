@@ -1,7 +1,7 @@
 import type { WorkerReply, WorkerRequest } from './pose.worker';
 import { ExtraFinder } from './extraFinder';
 import type { DetectorOptions, PoseDetector } from './poseDetector';
-import type { ExtraWishes, FrameExtras, RawLandmark } from './types';
+import type { ExtraWishes, FrameExtras, RawLandmark, Strip } from './types';
 
 export interface DetectionResult {
   t: number;
@@ -15,14 +15,24 @@ export interface DetectionResult {
 export interface DetectorBackend {
   readonly place: 'worker' | 'main thread';
   readonly delegate: 'GPU' | 'CPU';
-  detect(video: HTMLVideoElement, t: number, everybody: boolean, wishes: ExtraWishes): Promise<DetectionResult>;
+  detect(video: HTMLVideoElement, t: number, everybody: boolean, wishes: ExtraWishes, focus: Strip | null): Promise<DetectionResult>;
   close(): void;
 }
 
-/** More pixels do not help: the detector scales the player to 256 pixels anyway. */
-const FRAME_WIDTH = 640;
-/** Hands and swords are small, so they need the details. A light does not: its cut-out is smaller than that anyway. */
-const DETAILED_WIDTH = 1280;
+/** Only for browsers without `VideoFrame`. */
+const BITMAP_WIDTH = 1280;
+
+/** A camera picture that can travel to the worker. `VideoFrame` hands it over without copying a single pixel. */
+async function grab(video: HTMLVideoElement, t: number): Promise<VideoFrame | ImageBitmap> {
+  if (typeof VideoFrame !== 'undefined') {
+    try {
+      return new VideoFrame(video, { timestamp: Math.round(t * 1000) });
+    } catch {
+      // The video has no picture yet, or this browser wants it the other way.
+    }
+  }
+  return createImageBitmap(video, { resizeWidth: Math.min(BITMAP_WIDTH, video.videoWidth), resizeQuality: 'low' });
+}
 
 async function workerBackend(options: DetectorOptions): Promise<DetectorBackend> {
   const worker = new Worker(new URL('./pose.worker.ts', import.meta.url), { type: 'module' });
@@ -44,10 +54,9 @@ async function workerBackend(options: DetectorOptions): Promise<DetectorBackend>
     return {
       place: 'worker',
       delegate: ready.delegate,
-      async detect(video, t, everybody, wishes) {
-        const resizeWidth = Math.min(wishes.grips || wishes.blade ? DETAILED_WIDTH : FRAME_WIDTH, video.videoWidth);
-        const image = await createImageBitmap(video, { resizeWidth, resizeQuality: 'low' });
-        const reply = await ask({ type: 'frame', image, t, everybody, wishes }, [image]);
+      async detect(video, t, everybody, wishes, focus) {
+        const image = await grab(video, t);
+        const reply = await ask({ type: 'frame', image, t, everybody, wishes, focus }, [image]);
         if (reply.type !== 'result') throw new Error('Unexpected reply from the pose worker');
         return reply;
       },

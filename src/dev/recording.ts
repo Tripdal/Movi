@@ -8,6 +8,20 @@ export interface Label {
   until?: number;
 }
 
+/** How fast everything was at one moment. Pictures per second, detection in ms. */
+export interface Speed {
+  t: number;
+  /** What the camera really delivered. */
+  camera: number;
+  tracking: number;
+  detection: number;
+  /** Pictures on the screen. */
+  picture: number;
+  /** Step of the graphics, see `STEPS`. */
+  step: number;
+  everybody: boolean;
+}
+
 /** Body landmarks only. There is no picture, no video and no name in here. */
 export interface Recording {
   app: 'movi';
@@ -18,6 +32,8 @@ export interface Recording {
   profile: BodyProfile;
   frames: PoseFrame[];
   labels: Label[];
+  /** About once a second. Empty in older recordings. */
+  speed: Speed[];
 }
 
 const round = (x: number, digits: number) => Math.round(x * 10 ** digits) / 10 ** digits;
@@ -25,6 +41,7 @@ const round = (x: number, digits: number) => Math.round(x * 10 ** digits) / 10 *
 export class Recorder {
   private frames: PoseFrame[] = [];
   private labels: Label[] = [];
+  private speed: Speed[] = [];
   private start: number | null = null;
 
   constructor(
@@ -40,6 +57,10 @@ export class Recorder {
   /** Times are on the same clock as the frames. A label may come before the first frame, as in the guided test. */
   label(gesture: string, t: number, until?: number): void {
     this.labels.push(until === undefined ? { gesture, t } : { gesture, t, until });
+  }
+
+  measure(t: number, speed: Omit<Speed, 't'>): void {
+    this.speed.push({ t, ...speed });
   }
 
   finish(): Recording {
@@ -61,6 +82,14 @@ export class Recorder {
         t: Math.round(t - start),
         ...(until === undefined ? {} : { until: Math.round(until - start) }),
       })),
+      speed: this.speed.map((s) => ({
+        ...s,
+        t: Math.round(s.t - start),
+        camera: round(s.camera, 1),
+        tracking: round(s.tracking, 1),
+        detection: round(s.detection, 1),
+        picture: round(s.picture, 1),
+      })),
     };
   }
 }
@@ -78,7 +107,10 @@ export function serialise(recording: Recording): string {
 }
 
 export function parseRecording(text: string): Recording {
-  const data = JSON.parse(text) as Omit<Recording, 'frames'> & { frames: { t: number; poses: number[][]; extras?: FrameExtras }[] };
+  const data = JSON.parse(text) as Omit<Recording, 'frames' | 'speed'> & {
+    speed?: Speed[];
+    frames: { t: number; poses: number[][]; extras?: FrameExtras }[];
+  };
   const valid =
     data?.app === 'movi' &&
     data.version === 1 &&
@@ -89,6 +121,7 @@ export function parseRecording(text: string): Recording {
   if (!valid) throw new Error('This file is not a Movi recording.');
   return {
     ...data,
+    speed: data.speed ?? [],
     frames: data.frames.map((f) => ({
       t: f.t,
       aspect: data.aspect,

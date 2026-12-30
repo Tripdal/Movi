@@ -92,6 +92,7 @@ export function createDebugOverlay(host: DebugHost): { element: HTMLElement; tog
   let frame: PoseFrame | null = null;
   let stops: (() => void)[] = [];
   let recorder: Recorder | null = null;
+  let measuredAt = 0;
   let guidedStart = 0;
   let guidedStep = -1;
 
@@ -110,9 +111,25 @@ export function createDebugOverlay(host: DebugHost): { element: HTMLElement; tog
       next.onRawFrame((f) => {
         frame = f;
         recorder?.frame(f);
+        measure(next);
       }),
       next.tracker.onEvent(addEvent),
     );
+  }
+
+  function measure({ source, fps }: TrackingSession): void {
+    const now = performance.now();
+    if (!recorder || !(source instanceof CameraPoseSource) || now - measuredAt < 1000) return;
+    measuredAt = now;
+    const runner = host.runner();
+    recorder.measure(now, {
+      camera: source.cameraFps,
+      tracking: fps,
+      detection: source.detectMs.percentile(50),
+      picture: runner?.fps ?? 0,
+      step: runner?.step ?? 0,
+      everybody: source.everybody,
+    });
   }
 
   function addEvent(event: PlayerEvent): void {
@@ -260,7 +277,7 @@ export function createDebugOverlay(host: DebugHost): { element: HTMLElement; tog
       const info = source instanceof CameraPoseSource ? source.info : null;
       if (info) {
         lines.push(
-          `camera    ${info.width}×${info.height} at ${info.fps} fps`,
+          `camera    ${info.width}×${info.height} at ${info.fps} fps, really ${(source as CameraPoseSource).cameraFps.toFixed(0)}`,
           `model     ${info.model}, ${info.delegate}, ${info.place}, ${(source as CameraPoseSource).everybody ? 'everybody' : 'player only'}`,
         );
       }

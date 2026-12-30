@@ -6,7 +6,7 @@ import type { Spot } from './props/pixels';
 import { LM, type ExtraWishes, type FrameExtras, type RawLandmark } from './types';
 
 type Side = 'left' | 'right';
-type Picture = ImageBitmap | HTMLVideoElement;
+type Picture = CanvasImageSource;
 
 const IDS = {
   left: { wrist: LM.leftWrist, index: LM.leftIndex, shoulder: LM.leftShoulder, hip: LM.leftHip },

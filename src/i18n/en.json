@@ -25,6 +25,7 @@
   "setup.holdStill": "Stand still",
   "setup.ready": "I can see you!",
   "setup.dark": "It is a bit dark. Turn on a light.",
+  "setup.slow": "More light, please! Then I see quick hands better.",
   "setup.backlight": "There is a bright light behind you. Close the curtain or stand somewhere else.",
   "game.pause": "Pause",
   "game.resume": "Keep playing",

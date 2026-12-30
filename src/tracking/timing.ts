@@ -58,20 +58,34 @@ export class Rolling {
   }
 }
 
-/** The player has to be alone this long before we stop looking for others. */
-const ALONE_S = 1;
+/** The player has to be seen this long before we stop looking for others. */
+const SURE_S = 1;
+/** Following one went wrong if the player is missing again so soon. */
+const FAILED_S = 3;
+const LONGEST_S = 16;
 
 /**
- * Looking for everybody in every frame takes two to three times as long as following one person. So we only do it while
- * it is needed: before calibration, when the player is missing, and while others are in the picture.
+ * Looking for everybody in every frame takes about twice as long as following one person, and a sibling on the sofa stays
+ * there for the whole game. So we only do it before calibration and when the player is missing. Following one can catch
+ * hold of the wrong person. Then the next try comes later and later.
  */
 export class SearchPolicy {
-  private alone = 0;
+  private seen = 0;
+  private following = 0;
+  private wait = SURE_S;
 
   /** Returns true when the next frame should be searched for everybody. `dt` in seconds. */
-  next(people: number, player: 'none' | 'tracked' | 'missing', dt: number): boolean {
-    this.alone = player === 'tracked' && people === 1 ? this.alone + dt : 0;
-    return this.alone < ALONE_S;
+  next(player: 'none' | 'tracked' | 'missing', dt: number): boolean {
+    if (player !== 'tracked') {
+      if (this.following > 0) this.wait = this.following < FAILED_S ? Math.min(LONGEST_S, this.wait * 2) : SURE_S;
+      this.seen = 0;
+      this.following = 0;
+      return true;
+    }
+    this.seen += dt;
+    if (this.seen < this.wait) return true;
+    this.following += dt;
+    return false;
   }
 }
 

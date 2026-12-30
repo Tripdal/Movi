@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { bodyLandmarks, standing, WEBCAM, type BodyPose } from '../src/dev/syntheticBody';
 import { Calibrator, type CalibrationHint } from '../src/tracking/calibration';
-import { assessLight } from '../src/tracking/light';
+import { assessLight, slowCamera } from '../src/tracking/light';
 import { calibrate, makeFrame, random } from './helpers';
 
 /** Shows the same picture for `seconds` and returns the last hint. */
@@ -93,5 +93,14 @@ describe('light', () => {
   test('a normal room is fine', () => expect(assessLight(image(110, 100), 32, 18, box)).toBe('ok'));
   test('a dark room', () => expect(assessLight(image(20, 25), 32, 18, box)).toBe('dark'));
   test('a window behind the player', () => expect(assessLight(image(235, 45), 32, 18, box)).toBe('backlight'));
+  test('a camera that delivers half of what it promises needs more light', () => {
+    expect(slowCamera(15, 30)).toBe(true);
+    expect(slowCamera(28, 30)).toBe(false);
+    expect(slowCamera(24, 60)).toBe(false);
+  });
+  test('a camera that never promised more, or has not been measured yet, is no reason to turn on a light', () => {
+    expect(slowCamera(15, 15)).toBe(false);
+    expect(slowCamera(0, 30)).toBe(false);
+  });
   test('dark without a person is still dark', () => expect(assessLight(image(20, 25), 32, 18, null)).toBe('dark'));
 });

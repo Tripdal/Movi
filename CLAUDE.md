@@ -29,6 +29,8 @@ runs the guided test and replays files.
 - All sources (camera, recording, simulated body) feed the same `PlayerTracker`. Never add a shortcut that bypasses it.
 - Every tracking threshold is relative to the player's torso length `T` or in seconds. Never pixels, never frame counts.
 - Rendering never waits for tracking. One frame at a time goes to the worker, the newest one, never a queue.
+- The detector sees phantoms: furniture was taken for two more people in a real recording of one person. So a second body is never proof of
+  a second person, and must neither slow the tracking down nor take over the player.
 - Graphics quality goes down before tracking does. Both use the same graphics card: `STEPS` in `quality.ts` gives up beauty, then
   sharpness, and at last draws only one picture per pose. Never compare tracking speed with a fixed number alone: a detector that is
   not `busy` has a slow camera, not a slow computer.
@@ -66,12 +68,16 @@ runs the guided test and replays files.
 
 Gesture thresholds: `JUMP`, `HOP` (a jump out of a run), `DUCK`, `DODGE` in `bodyGestures.ts`, `SWING`, `PUSH`, `HANDS_UP` in `armGestures.ts`,
 run detection in `runDetector.ts`, smoothing in `poseSmoother.ts` and, for lights and hands on the screen, `FOLLOW` in `smoothPoint.ts`, drift in `neutralPose.ts`.
-Drawing: `DRAWING` in `airDrawing.ts`, `RECOGNISER` in `recogniser.ts`. Props: `LIGHT` in `light.ts`, `BLADE` in `blade.ts`.
+Drawing: `DRAWING` and `PROOF` (is a bright spot a light in the hand or a lamp on the wall) in `airDrawing.ts`, `RECOGNISER` in `recogniser.ts`. Props: `LIGHT` in `light.ts`, `BLADE` in `blade.ts`.
 Sword: `SWORD` in `airSword.ts`. Emberwick: `RULES` in `battle.ts`, `REACH` in `lifter.ts`, the magic light in `view/wisp.ts`. Dash & Bonk: `COURSE`, `SPEEDS`, `PARTS`, `FLIGHT` in `course.ts`,
 `RULES` in `run.ts`, `STEERING` in `moves.ts`, places `LANDS` in `view/lands.ts`, shape of the ground `HEIGHTS` in `view/terrain.ts`, flying heights `FLY` in `view/props.ts`. Tumbletails: `CARE` in `care.ts`, visit lengths in `visit.ts`,
 views and fur layers in `game.ts`. Graphics levels: `QUALITY` in `quality.ts`. Patience with a missing player: `playerLock.ts`.
+When to search for everybody: `SearchPolicy` in `timing.ts`. How much of the picture the detector sees: `ROOM` in `playerTracker.ts`.
 
 Browser tests use `drawLess` (every 15th picture), because test machines have no graphics card. They say nothing about speed.
+
+Real webcams often deliver about 15 pictures per second in dim rooms, whatever they promise. The setup then asks for more light, and
+recordings note the speed once a second (`speed`).
 
 Known limits: clear jumps need about 10 tracked frames per second, small ones about 15, small ones out of a run about 20 to 30. Spells need
 about 15: at 10 only 7 of 10 are understood (synthetic data). `push` relies on depth from a
