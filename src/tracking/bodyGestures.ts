@@ -6,8 +6,62 @@ import { LM } from './types';
 
 /** All lengths in torso lengths, speeds in torso lengths per second, times in seconds. */
 export const JUMP = { rise: 0.2, riseWithoutHips: 0.24, speed: 1.7, recent: 0.22, rearm: 0.1, cooldown: 0.35 };
+/**
+ * A run lifts the body with every step. A jump out of a run is higher than the steps before it: by this factor and margin,
+ * measured from where the feet touch the ground, but at least `rise`. `memory` is how long the steps are remembered, in seconds. Jumps closer together than `again` are steps.
+ */
+export const HOP = { rise: 0.15, factor: 1.3, margin: 0.03, memory: 3, ground: 1.2, deepest: -0.15, again: 0.9 };
 export const DUCK = { start: 0.4, end: 0.22, hold: 0.05, afterLanding: 0.4, holdAfterLanding: 0.25 };
 export const DODGE = { distance: 0.36, rearm: 0.18, cooldown: 0.45, baseline: 1.2 };
+
+/** How high the steps of a runner lift the body, without the jumps. */
+class Steps {
+  private ground = 0;
+  private top = 0;
+  private size = 0;
+  /** On the way down, until the body goes up again. */
+  private landing = false;
+  private bottom = 0;
+  private jumped = false;
+  /** Seconds since the last jump out of the run. */
+  private since = Infinity;
+
+  /** Returns the height above the ground while running and what a jump has to exceed. */
+  next(rise: number, running: number, low: boolean, dt: number): { lift: number; needed: number } {
+    // Running moves the average height up, so the feet land below what counts as standing. A duck is no landing.
+    if (low) this.ground = 0;
+    else if (rise < this.ground) this.ground = Math.max(HOP.deepest, rise);
+    else this.ground += (Math.min(0, rise) - this.ground) * approach(dt, HOP.ground);
+    const lift = rise - this.ground * Math.min(1, running * 2);
+    this.size *= Math.exp(-dt / HOP.memory);
+    this.since += dt;
+    const needed = this.size * HOP.factor + HOP.margin;
+    if (this.landing) {
+      this.bottom = Math.min(this.bottom, lift);
+      if (lift < this.bottom + 0.04) return { lift, needed };
+      this.landing = false;
+      this.top = lift;
+    }
+    this.top = Math.max(this.top, lift);
+    // The step is over. Only now it counts, or a jump would be compared with itself.
+    if (lift < this.top * 0.5) {
+      // One high step is a jump. One right after the other is somebody who runs like a kangaroo.
+      const jump = this.jumped && this.since > HOP.again;
+      const size = jump ? Math.min(this.top * 0.6, 0.2) : this.top;
+      if (this.jumped) this.since = 0;
+      if (running > 0.05) this.size += (size - this.size) * (size > this.size ? 0.6 : 0.25);
+      this.landing = true;
+      this.bottom = lift;
+      this.jumped = false;
+    }
+    return { lift, needed };
+  }
+
+  /** The step that is under way turned out to be a jump. */
+  jump(): void {
+    this.jumped = true;
+  }
+}
 
 const LANE_WIDTH = 1;
 /** The sideways tilt that counts as a full lean: sine of about 26 degrees. */
@@ -19,7 +73,7 @@ export class BodyGestures {
   private height: number | null = null;
   private speed = 0;
   private lastFastRise = -Infinity;
-  private bounceSize = 0;
+  private readonly steps = new Steps();
 
   private airborne = false;
   private jumpArmed = true;
@@ -102,20 +156,22 @@ export class BodyGestures {
   ): void {
     if (this.speed > JUMP.speed) this.lastFastRise = t;
     // A bouncy runner needs a clearer jump.
-    const target = Math.min(0.24, Math.abs(rise)) * this.run.intensity;
-    this.bounceSize += (target - this.bounceSize) * approach(dt, 0.5);
-    const needed = (hipsSeen ? JUMP.rise : JUMP.riseWithoutHips) + 0.6 * this.bounceSize;
+    const { lift, needed } = this.steps.next(rise, this.run.intensity, this.ducking || rise < -DUCK.end, dt);
+    // Nobody runs on tiptoes, so once the steps are known a little less is enough.
+    const least = this.run.intensity > 0.3 ? HOP.rise : JUMP.rise;
+    const enough = Math.max(hipsSeen ? least : JUMP.riseWithoutHips, needed);
 
-    if (rise < JUMP.rearm) {
+    if (lift < JUMP.rearm) {
       if (this.airborne) this.lastLanding = t;
       this.airborne = false;
       this.jumpArmed = true;
     }
     const fast = t - this.lastFastRise < JUMP.recent;
-    if (this.jumpArmed && rise > needed && fast && t - this.lastJump > JUMP.cooldown) {
+    if (this.jumpArmed && lift > enough && fast && t - this.lastJump > JUMP.cooldown) {
       this.jumpArmed = false;
       this.airborne = true;
       this.lastJump = t;
+      this.steps.jump();
       emit({ type: 'jump', t: t * 1000 });
     }
   }

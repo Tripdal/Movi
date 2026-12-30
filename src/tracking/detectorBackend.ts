@@ -21,7 +21,7 @@ export interface DetectorBackend {
 
 /** More pixels do not help: the detector scales the player to 256 pixels anyway. */
 const FRAME_WIDTH = 640;
-/** Hands and swords are small, so they need the details. */
+/** Hands and swords are small, so they need the details. A light does not: its cut-out is smaller than that anyway. */
 const DETAILED_WIDTH = 1280;
 
 async function workerBackend(options: DetectorOptions): Promise<DetectorBackend> {
@@ -45,7 +45,7 @@ async function workerBackend(options: DetectorOptions): Promise<DetectorBackend>
       place: 'worker',
       delegate: ready.delegate,
       async detect(video, t, everybody, wishes) {
-        const resizeWidth = Math.min(wishes.grips || wishes.blade || wishes.light ? DETAILED_WIDTH : FRAME_WIDTH, video.videoWidth);
+        const resizeWidth = Math.min(wishes.grips || wishes.blade ? DETAILED_WIDTH : FRAME_WIDTH, video.videoWidth);
         const image = await createImageBitmap(video, { resizeWidth, resizeQuality: 'low' });
         const reply = await ask({ type: 'frame', image, t, everybody, wishes }, [image]);
         if (reply.type !== 'result') throw new Error('Unexpected reply from the pose worker');

@@ -9,8 +9,10 @@ export interface PlayerSpot {
   size: number;
 }
 
-/** Time the player may be missing before we say so. */
-const LOST_AFTER_S = 0.7;
+/** Time the player may be missing before we say so. Children who run and jump are blurred for a moment again and again. */
+const LOST_AFTER_S = 1.1;
+/** One picture counts for this long at most. On a slow device two bad pictures in a row do not mean that the child left. */
+const LONGEST_PICTURE_S = 0.2;
 /** Someone has to stand on the play spot this long to be taken for the returning player. */
 const RETURN_AFTER_S = 0.4;
 /** Until then the player is only expected where the movement was going. */
@@ -24,6 +26,7 @@ export class PlayerLock {
   private last: PlayerSpot;
   private velocity = { x: 0, y: 0 };
   private missing = 0;
+  private patience = LOST_AFTER_S;
   private lost = false;
   private returning = 0;
 
@@ -55,6 +58,7 @@ export class PlayerLock {
     }
 
     this.missing += dt;
+    this.patience -= Math.min(dt, LONGEST_PICTURE_S);
     const expected = {
       x: this.last.x + this.velocity.x * Math.min(this.missing, 0.15),
       y: this.last.y + this.velocity.y * Math.min(this.missing, 0.15),
@@ -68,7 +72,7 @@ export class PlayerLock {
       this.follow(match.spot, this.missing);
       return { status: 'tracked', points: match.points };
     }
-    if (this.missing > LOST_AFTER_S) {
+    if (this.patience < 0) {
       this.lose();
       return { status: 'lost', points: null };
     }
@@ -95,5 +99,6 @@ export class PlayerLock {
     const size = dt > 0 ? this.last.size + (spot.size - this.last.size) * Math.min(1, dt * 2) : spot.size;
     this.last = { x: spot.x, y: spot.y, size };
     this.missing = 0;
+    this.patience = LOST_AFTER_S;
   }
 }

@@ -1,7 +1,7 @@
 import type { BodyProfile } from './calibration';
 import { PlayerTracker } from './playerTracker';
 import { CameraPoseSource } from './cameraSource';
-import { Rolling, SearchPolicy } from './timing';
+import { Pulse, Rolling, SearchPolicy } from './timing';
 import type { PoseFrame, PoseSource } from './types';
 
 /** A slow computer may need half a second for a frame, so this is well above that. */
@@ -12,8 +12,10 @@ export class TrackingSession {
   readonly tracker = new PlayerTracker();
   /** From the moment the camera took the picture until the game knew about it, in ms. */
   readonly latency = new Rolling(90);
-  private readonly intervals = new Rolling(45);
+  private readonly pulse = new Pulse();
   private readonly search = new SearchPolicy();
+  /** Camera frames understood so far. */
+  answers = 0;
   private lastArrival: number | null = null;
   private taps = new Set<(frame: PoseFrame) => void>();
 
@@ -29,7 +31,8 @@ export class TrackingSession {
         source.measuring = sight !== 'none';
       }
       if (source.kind !== 'recording') this.latency.add(now - frame.t);
-      if (this.lastArrival !== null) this.intervals.add(now - this.lastArrival);
+      this.pulse.beat(now);
+      this.answers++;
       this.lastArrival = now;
       this.taps.forEach((tap) => tap(frame));
     };
@@ -41,11 +44,15 @@ export class TrackingSession {
     return () => this.taps.delete(tap);
   }
 
-  /** Processed camera frames per second. Falls when frames stop arriving. */
+  /** Processed camera frames per second, right now. Falls when frames stop arriving. */
   get fps(): number {
-    if (this.lastArrival === null || this.intervals.count < 5) return 0;
-    const waiting = performance.now() - this.lastArrival;
-    return 1000 / Math.max(this.intervals.mean, waiting > 500 ? waiting : 0);
+    return this.pulse.rate(performance.now());
+  }
+
+  /** How the detector copes. Null without a camera, or while there is nothing to judge yet. */
+  get load(): { fps: number; busy: number } | null {
+    const { source, fps } = this;
+    return source instanceof CameraPoseSource && fps > 0 ? { fps, busy: source.workload.share(performance.now()) } : null;
   }
 
   /** Call regularly while playing. Notices when the camera has gone quiet without telling anybody. */

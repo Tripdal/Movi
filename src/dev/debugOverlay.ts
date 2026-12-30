@@ -15,7 +15,7 @@ import { SIMULATED_KEYS } from './simulatedBody';
 
 export interface DebugHost {
   session(): TrackingSession | null;
-  runner(): { fps: number; level: string } | null;
+  runner(): { fps: number; level: string; step: number } | null;
   replay(recording: Recording): void;
   /** A short sound with every prompt of the guided test. */
   prompt(): void;
@@ -253,8 +253,8 @@ export function createDebugOverlay(host: DebugHost): { element: HTMLElement; tog
     if (session) {
       const source = session.source;
       lines.push(
-        `picture   ${runner ? `${runner.fps.toFixed(0)} fps, ${runner.level} quality` : '-'}`,
-        `tracking  ${session.fps.toFixed(0)} fps${source instanceof CameraPoseSource ? `, detection ${source.detectMs.percentile(50).toFixed(0)} ms, ${source.gate.dropped} dropped` : ` (${source.kind})`}`,
+        `picture   ${runner ? `${runner.fps.toFixed(0)} fps, ${runner.level} quality (step ${runner.step} of 4)` : '-'}`,
+        `tracking  ${session.fps.toFixed(0)} fps${source instanceof CameraPoseSource ? `, detection ${source.detectMs.percentile(50).toFixed(0)} ms, ${source.gate.dropped} dropped, busy ${(source.workload.share(performance.now()) * 100).toFixed(0)} %` : ` (${source.kind})`}`,
         `latency   ${session.latency.percentile(50).toFixed(0)} ms, worst ${session.latency.percentile(95).toFixed(0)} ms`,
       );
       const info = source instanceof CameraPoseSource ? source.info : null;

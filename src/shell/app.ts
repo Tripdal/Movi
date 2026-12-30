@@ -2,7 +2,6 @@ import { AudioEngine } from '../engine/audio';
 import { BreakClock } from '../engine/breakClock';
 import type { GameManifest } from '../engine/game';
 import { setLanguage, t } from '../engine/i18n';
-import type { QualityLevel } from '../engine/quality';
 import type { DebugHost } from '../dev/debugOverlay';
 import type { Recording } from '../dev/recording';
 import { CameraError, CameraPoseSource, type CameraProblem } from '../tracking/cameraSource';
@@ -31,7 +30,7 @@ export class App {
   private runner: GameRunner | null = null;
   private safetyShown = false;
   private cameraAllowed = false;
-  private level: QualityLevel = 'high';
+  private givenUp = 0;
   private toggleDebug: (() => void) | null = null;
   /** Changes with every navigation, so a slow camera start cannot come back later and replace the current screen. */
   private visit = 0;
@@ -134,7 +133,7 @@ export class App {
       model: asked === 'lite' || asked === 'full' ? asked : settings.get().model,
       maxPeople: Number(this.query.get('people')) || MAX_PEOPLE,
       // Graphics quality goes down first. During setup nothing heavy is drawn, so the measurement is fair.
-      mayUseLighterModel: () => this.runner === null || this.runner.quality.level === 'low',
+      mayUseLighterModel: () => this.runner === null || this.runner.quality.exhausted,
     });
     const session = new TrackingSession(source);
     this.session = session;
@@ -187,9 +186,9 @@ export class App {
       session,
       audio: this.audio,
       breakClock: this.breakClock,
-      startLevel: this.level,
+      givenUp: this.givenUp,
       onHome: () => {
-        this.level = runner.quality.level;
+        this.givenUp = runner.quality.step;
         this.home();
       },
       onCalibrate: () => this.setup(game),
@@ -225,7 +224,7 @@ export class App {
       const { createDebugOverlay } = await import('../dev/debugOverlay');
       const host: DebugHost = {
         session: () => this.session,
-        runner: () => this.runner && { fps: this.runner.fps, level: this.runner.quality.level },
+        runner: () => this.runner && { fps: this.runner.fps, level: this.runner.quality.level, step: this.runner.quality.step },
         replay: (recording) => void this.replay(recording),
         prompt: () => this.audio.play('count'),
       };

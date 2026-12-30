@@ -82,18 +82,66 @@ const TOO_SLOW_MS = 28;
 export class ModelTuner {
   private readonly times = new Rolling(40);
   private warmUp = 10;
+  private spent = 0;
   private finished = false;
 
   /** Feed the time of each detection. Returns true once, when the light model should take over. */
   add(ms: number): boolean {
     if (this.finished) return false;
+    // The first ones are slow because shaders are compiled. A slow device must not wait half a minute for the verdict.
     if (this.warmUp > 0) {
       this.warmUp--;
       return false;
     }
     this.times.add(ms);
-    if (this.times.count < 40 || this.times.percentile(50) < TOO_SLOW_MS) return false;
+    this.spent += ms;
+    const enough = this.times.count >= 40 || (this.times.count >= 8 && this.spent > 1500);
+    if (!enough || this.times.percentile(50) < TOO_SLOW_MS) return false;
     this.finished = true;
     return true;
+  }
+}
+
+/** Long enough to be steady, short enough to notice at once when something has changed. */
+const NOW_MS = 1500;
+
+/** How often something happens per second, right now. */
+export class Pulse {
+  private beats: number[] = [];
+
+  beat(t: number): void {
+    this.beats.push(t);
+    while (this.beats.length > 4 && this.beats[0]! < t - NOW_MS) this.beats.shift();
+  }
+
+  /** Zero until there is enough to judge. Falls when nothing comes any more. */
+  rate(now: number): number {
+    if (this.beats.length < 4) return 0;
+    const last = this.beats.at(-1)!;
+    const rate = ((this.beats.length - 1) * 1000) / Math.max(1, last - this.beats[0]!);
+    const waiting = now - last;
+    return waiting > 500 ? Math.min(rate, 1000 / waiting) : rate;
+  }
+}
+
+/** Which part of the time somebody is at work, right now. */
+export class Workload {
+  private jobs: { from: number; to: number }[] = [];
+  private since: number | null = null;
+
+  begin(t: number): void {
+    this.since = t;
+  }
+
+  end(t: number): void {
+    if (this.since !== null) this.jobs.push({ from: this.since, to: t });
+    this.since = null;
+    while (this.jobs.length > 0 && this.jobs[0]!.to < t - NOW_MS) this.jobs.shift();
+  }
+
+  share(now: number): number {
+    const start = now - NOW_MS;
+    const jobs = this.since === null ? this.jobs : [...this.jobs, { from: this.since, to: now }];
+    return jobs.reduce((sum, { from, to }) => sum + Math.max(0, to - Math.max(from, start)), 0) / NOW_MS;
   }
 }

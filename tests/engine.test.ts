@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { HoldTimer } from '../src/engine/holdTimer';
 import { translate, type Language } from '../src/engine/i18n';
-import { benchmark, QualityController, type QualityLevel } from '../src/engine/quality';
+import { benchmark, pixelRatio, QUALITY, QualityController, type QualityLevel, type TrackingLoad } from '../src/engine/quality';
 import { createStore, type StorageLike } from '../src/engine/storage';
 import { BreakClock } from '../src/engine/breakClock';
 import cs from '../src/i18n/cs.json';
@@ -137,13 +137,16 @@ describe('hold to press', () => {
 });
 
 describe('quality', () => {
-  const run = (controller: QualityController, seconds: number, frameMs: number, trackingFps = 30) => {
-    for (let t = 0; t < seconds * 1000; t += frameMs) controller.frame(frameMs, trackingFps);
+  const calm: TrackingLoad = { fps: 30, busy: 0.4 };
+  const starved = (fps: number): TrackingLoad => ({ fps, busy: 0.95 });
+  const run = (controller: QualityController, seconds: number, frameMs: number, tracking: TrackingLoad | null = calm) => {
+    for (let t = 0; t < seconds * 1000; t += frameMs) controller.frame(frameMs, tracking);
   };
   test('stays when everything is smooth', () => {
     const c = new QualityController('high');
     run(c, 20, 16.7);
     expect(c.level).toBe('high');
+    expect(c.turns).toBe(false);
   });
   test('goes down step by step on a slow device', () => {
     const c = new QualityController('high');
@@ -154,20 +157,82 @@ describe('quality', () => {
   });
   test('goes down when tracking suffers, although the picture is smooth', () => {
     const c = new QualityController('medium');
-    run(c, 6, 16.7, 14);
+    run(c, 4, 16.7, starved(18));
+    expect(c.level).toBe('low');
+  });
+  test('below the lowest level it still gives tracking more room: first fewer pixels, then fewer pictures', () => {
+    const c = new QualityController('low');
+    const size = () => 1280 * 720 * pixelRatio(c.settings, 1280, 720, 1) ** 2;
+    const before = size();
+    run(c, 4, 16.7, starved(18));
+    expect(size()).toBeLessThan(before * 0.6);
+    expect(c.turns).toBe(false);
+    expect(c.exhausted).toBe(false);
+    run(c, 4, 16.7, starved(18));
+    expect(c.turns).toBe(true);
+    expect(c.exhausted).toBe(true);
+  });
+  test('a camera that is slow in the dark is no reason to spoil the picture', () => {
+    const c = new QualityController('high');
+    run(c, 20, 16.7, { fps: 14, busy: 0.3 });
+    expect(c.level).toBe('high');
+  });
+  test('when tracking hardly gets a turn, nobody waits through every level', () => {
+    const c = new QualityController('high');
+    run(c, 4, 16.7, starved(4));
     expect(c.level).toBe('low');
   });
   test('ignores one long hiccup such as a hidden tab', () => {
     const c = new QualityController('high');
     run(c, 2, 16.7);
-    c.frame(9000, 30);
+    c.frame(9000, calm);
     run(c, 4, 16.7);
     expect(c.level).toBe('high');
   });
-  test('a level chosen by hand is never changed', () => {
+  test('a computer that needs more than half a second for every picture is helped as well', () => {
+    const c = new QualityController('high');
+    run(c, 8, 650);
+    expect(c.level).toBe('low');
+  });
+  test('a level chosen by hand is never changed, but tracking still gets its turn', () => {
     const c = new QualityController('high', false);
     run(c, 20, 60);
+    expect([c.level, c.turns]).toEqual(['high', false]);
+    run(c, 4, 16.7, starved(10));
     expect(c.level).toBe('high');
+    expect(c.turns).toBe(true);
+  });
+  test('fewer pictures are only drawn for the sake of tracking', () => {
+    const c = new QualityController('low');
+    run(c, 30, 40);
+    expect(c.turns).toBe(false);
+  });
+});
+
+describe('taking turns with the detector', () => {
+  test('normally every picture is drawn', () => {
+    expect(new QualityController('low').mayDraw(16, false)).toBe(true);
+  });
+  test('when tracking starves, one picture is drawn for every pose, but the game never stands still', () => {
+    const c = new QualityController('low', true, 4);
+    expect(c.mayDraw(16, false)).toBe(false);
+    expect(c.mayDraw(16, true)).toBe(true);
+    expect(c.mayDraw(120, false)).toBe(true);
+  });
+});
+
+describe('resolution', () => {
+  test('a small window is drawn as sharp as the level allows', () => {
+    expect(pixelRatio(QUALITY.high, 1280, 720, 2)).toBe(2);
+    expect(pixelRatio(QUALITY.high, 1280, 720, 1)).toBe(1);
+  });
+  test('a 4K television does not cost more than the level allows', () => {
+    for (const level of ['low', 'medium', 'high'] as const) {
+      const ratio = pixelRatio(QUALITY[level], 3840, 2160, 1);
+      expect(3840 * 2160 * ratio * ratio).toBeLessThanOrEqual(QUALITY[level].maxPixels * 1.001);
+    }
+    expect(QUALITY.low.maxPixels).toBeLessThan(QUALITY.medium.maxPixels);
+    expect(QUALITY.medium.maxPixels).toBeLessThan(QUALITY.high.maxPixels);
   });
 });
 
@@ -208,8 +273,11 @@ describe('quick benchmark before a game starts', () => {
     expect(benchmark('high', computer({ high: 6, medium: 4, low: 2 }).draw)).toBe('high');
   });
   test('a weaker computer gets the first level that leaves time for the tracking', () => {
-    expect(benchmark('high', computer({ high: 30, medium: 11, low: 5 }).draw)).toBe('medium');
+    expect(benchmark('high', computer({ high: 30, medium: 7, low: 5 }).draw)).toBe('medium');
     expect(benchmark('high', computer({ high: 40, medium: 22, low: 12 }).draw)).toBe('low');
+  });
+  test('a level that would take most of the time away from the tracking is too heavy', () => {
+    expect(benchmark('high', computer({ high: 12, medium: 6, low: 3 }).draw)).toBe('medium');
   });
   test('it never goes above the level it starts from', () => {
     expect(benchmark('medium', computer({ high: 1, medium: 1, low: 1 }).draw)).toBe('medium');

@@ -7,7 +7,7 @@ import { GUIDED_TEST, guidedLabels } from '../src/dev/guidedTest';
 import { standing, type BodyPose } from '../src/dev/syntheticBody';
 import type { PlayerEvent } from '../src/tracking/playerInput';
 import { PlayerTracker } from '../src/tracking/playerTracker';
-import { FrameGate, ModelTuner, Rolling, SearchPolicy } from '../src/tracking/timing';
+import { FrameGate, ModelTuner, Pulse, Rolling, SearchPolicy, Workload } from '../src/tracking/timing';
 import { calibrate, jumpLift, makeFrame, pulse, random } from './helpers';
 
 function record(seconds: number, motion: (t: number) => Partial<BodyPose>, labels: [number, string, number?][]) {
@@ -202,5 +202,41 @@ describe('timing', () => {
     const fast = new ModelTuner();
     // The first frames are always slow, because shaders are compiled.
     expect(Array.from({ length: 80 }, (_, i) => fast.add(i < 8 ? 900 : 14)).some(Boolean)).toBe(false);
+  });
+  test('the lighter model does not wait for a fixed number of pictures, which would take half a minute on a slow device', () => {
+    const slow = new ModelTuner();
+    let n = 0;
+    while (!slow.add(400) && n < 200) n++;
+    expect((n * 400) / 1000).toBeLessThan(8);
+  });
+
+  test('pictures per second', () => {
+    const pulse = new Pulse();
+    expect(pulse.rate(0)).toBe(0);
+    for (let t = 0; t <= 3000; t += 40) pulse.beat(t);
+    expect(pulse.rate(3000)).toBeCloseTo(25, 0);
+  });
+  test('the speed is the speed of now, not the average of the last minute', () => {
+    const pulse = new Pulse();
+    let t = 0;
+    for (; t < 20_000; t += 500) pulse.beat(t);
+    for (const end = t + 1600; t < end; t += 33) pulse.beat(t);
+    expect(pulse.rate(t)).toBeGreaterThan(26);
+  });
+  test('the speed falls when no more pictures come', () => {
+    const pulse = new Pulse();
+    for (let t = 0; t <= 3000; t += 33) pulse.beat(t);
+    expect(pulse.rate(6000)).toBeLessThan(1);
+  });
+
+  test('knows which part of the time the detector is busy, also when it is stuck', () => {
+    const load = new Workload();
+    for (let t = 0; t < 3000; t += 100) {
+      load.begin(t);
+      load.end(t + 25);
+    }
+    expect(load.share(3000)).toBeCloseTo(0.25, 1);
+    load.begin(3000);
+    expect(load.share(6000)).toBeCloseTo(1, 1);
   });
 });

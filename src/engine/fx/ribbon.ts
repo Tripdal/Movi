@@ -1,6 +1,6 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Mesh, ShaderMaterial, Vector3, type Camera, type ColorRepresentation } from 'three';
 
-const LENGTH = 64;
+const LENGTH = 192;
 const [side, along, view] = [new Vector3(), new Vector3(), new Vector3()];
 
 /** A band of light that follows a moving point and always faces the camera. */

@@ -5,6 +5,7 @@ import { Ribbon } from '../../engine/fx/ribbon';
 import type { CreateGame } from '../../engine/game';
 import { GRADES } from '../../engine/grade';
 import { HandCursor, handOnScreen } from '../../engine/handCursor';
+import { roundLine } from '../../engine/roundLine';
 import { SmoothPoint } from '../../engine/smoothPoint';
 import { Hero } from '../../engine/hero/hero';
 import { Kindness } from '../../engine/kindness';
@@ -554,7 +555,7 @@ export const createGame: CreateGame = async ({ container, input, audio, difficul
     const { line, hand } = input.drawing;
     if (input.drawing.enabled) {
       if (line.length > 1) {
-        trail.set(line.map(onAir));
+        trail.set(roundLine(line).map(onAir));
         sparkle += dt;
         const head = onAir(line.at(-1)!);
         if (sparkle > 0.045) {

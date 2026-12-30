@@ -1,7 +1,7 @@
 import { CustomToneMapping, PCFShadowMap, SRGBColorSpace, WebGLRenderer, type DirectionalLight, type PerspectiveCamera, type Scene } from 'three';
 import { GRADES, installGrade, type Grade } from './grade';
 import { Post } from './post';
-import type { QualitySettings } from './quality';
+import { pixelRatio, type QualitySettings } from './quality';
 
 /** The canvas, the renderer and everything that depends on the quality level. */
 export class Stage {
@@ -33,7 +33,6 @@ export class Stage {
 
   setQuality(quality: QualitySettings): void {
     this.quality = quality;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.pixelRatio));
     this.renderer.shadowMap.type = PCFShadowMap;
     this.sun.shadow.radius = quality.shadowBlur;
     this.sun.castShadow = true;
@@ -51,6 +50,7 @@ export class Stage {
 
   resize(width: number, height: number): void {
     this.size = [width, height];
+    this.renderer.setPixelRatio(pixelRatio(this.quality, width, height, window.devicePixelRatio));
     this.renderer.setSize(width, height);
     const { width: w, height: h } = this.renderer.domElement;
     this.post?.resize(w, h);

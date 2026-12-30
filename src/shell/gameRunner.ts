@@ -17,8 +17,8 @@ interface RunnerOptions {
   session: TrackingSession;
   audio: AudioEngine;
   breakClock: BreakClock;
-  /** The level that worked last time, so the next game does not start too heavy again. */
-  startLevel: QualityLevel;
+  /** How much graphics the last game had to give up, so the next one does not start too heavy again. */
+  givenUp: number;
   onHome: () => void;
   onCalibrate: () => void;
 }
@@ -39,13 +39,15 @@ export class GameRunner {
   private game: Game | null = null;
   private request = 0;
   private last = 0;
+  /** Answers of the detector when the last picture was drawn. */
+  private answers = 0;
   private countdown = COUNTDOWN_S;
   private disposed = false;
 
   constructor(private readonly options: RunnerOptions) {
     const { session, audio, manifest } = options;
     const chosen = settings.get().quality;
-    this.quality = new QualityController(chosen === 'auto' ? options.startLevel : chosen, chosen === 'auto');
+    this.quality = chosen === 'auto' ? new QualityController('high', true, options.givenUp) : new QualityController(chosen, false);
     this.cursor = new HandCursor(session.tracker, audio);
     this.element.dataset.game = manifest.id;
     const cameraSign =
@@ -85,7 +87,7 @@ export class GameRunner {
       difficulty,
       calm,
       voice,
-      quality: QUALITY[this.quality.level],
+      quality: this.quality.settings,
     });
     if (this.disposed) {
       game.dispose();
@@ -100,13 +102,14 @@ export class GameRunner {
     const gl = this.stage.querySelector('canvas')?.getContext('webgl2');
     if (!gl) return;
     game.resize(window.innerWidth, window.innerHeight);
-    let now = this.quality.level;
+    const before = this.quality.level;
+    let now = before;
     const use = (level: QualityLevel) => {
       if (level !== now) game.setQuality(QUALITY[level]);
       now = level;
     };
     const pixel = new Uint8Array(4);
-    this.quality.level = benchmark(now, (level) => {
+    const best = benchmark(before, (level) => {
       use(level);
       const start = performance.now();
       game.idle!(1 / 60);
@@ -114,7 +117,8 @@ export class GameRunner {
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       return performance.now() - start;
     });
-    use(this.quality.level);
+    this.quality.startWith(best);
+    game.setQuality(this.quality.settings);
   }
 
   /** Call once the element is on the page. */
@@ -203,6 +207,9 @@ export class GameRunner {
 
   private frame = (now: number) => {
     this.request = requestAnimationFrame(this.frame);
+    const { answers } = this.options.session;
+    if (!this.quality.mayDraw(now - this.last, answers !== this.answers)) return;
+    this.answers = answers;
     // Motion takes small steps. Waiting for a person follows the real clock, or it would drag on a slow computer.
     const { ms: frameMs, step: dt, real: realDt } = frameTime(now, this.last);
     this.last = now;
@@ -221,9 +228,7 @@ export class GameRunner {
     if (this.phase === 'playing') {
       this.options.session.checkAlive();
       this.game?.update(dt);
-      const { source, fps } = this.options.session;
-      const changed = this.quality.frame(frameMs, source.kind === 'camera' && fps > 0 ? fps : null);
-      if (changed) this.game?.setQuality(QUALITY[this.quality.level]);
+      if (this.quality.frame(frameMs, this.options.session.load)) this.game?.setQuality(this.quality.settings);
       if (this.options.breakClock.play(dt)) this.showBreak();
     } else {
       this.game?.idle?.(dt);

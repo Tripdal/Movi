@@ -1,5 +1,5 @@
 import { createBackend, type DetectorBackend } from './detectorBackend';
-import { FrameGate, ModelTuner, Rolling } from './timing';
+import { FrameGate, ModelTuner, Rolling, Workload } from './timing';
 import type { ExtraWishes, ModelName, PoseFrame, PoseSource } from './types';
 
 export type CameraProblem = 'refused' | 'missing' | 'busy' | 'unsupported' | 'insecure' | 'other';
@@ -36,7 +36,7 @@ export interface CameraOptions {
   deviceId: string;
   model: ModelName | 'auto';
   maxPeople: number;
-  /** Asked before switching to the lighter model, so graphics quality can go down first. */
+  /** Asked before judging the speed of the full model, so graphics quality can go down first. */
   mayUseLighterModel?: () => boolean;
 }
 
@@ -57,6 +57,8 @@ export class CameraPoseSource implements PoseSource {
   readonly video = document.createElement('video');
   readonly detectMs = new Rolling(60);
   readonly gate = new FrameGate();
+  /** How much of the time the detector is at work, waiting for the graphics card included. */
+  readonly workload = new Workload();
   onFrame: ((frame: PoseFrame) => void) | null = null;
   /** Search the whole picture for everybody, or just follow the person from the last frame. Set by the session. */
   everybody = true;
@@ -70,7 +72,6 @@ export class CameraPoseSource implements PoseSource {
   private backend: DetectorBackend | null = null;
   private model: ModelName;
   private tuner = new ModelTuner();
-  private wantsLighterModel = false;
   private stopped = false;
   private captureT = 0;
   private callback = 0;
@@ -194,13 +195,16 @@ export class CameraPoseSource implements PoseSource {
       do {
         backend = this.backend;
         if (this.stopped || !backend) return;
+        this.workload.begin(performance.now());
         const { t, poses, extras, ms } = await backend.detect(this.video, this.captureT, this.everybody, this.wishes);
         if (this.stopped) return;
+        this.workload.end(performance.now());
         this.detectMs.add(ms);
+        // Measured only once it matters: with less graphics the full model may be quick enough after all.
         const tuning = this.measuring && this.options.model === 'auto' && this.model === 'full';
-        if (tuning && this.tuner.add(ms)) this.wantsLighterModel = true;
+        const slow = tuning && (this.options.mayUseLighterModel?.() ?? true) && this.tuner.add(ms);
         this.onFrame?.({ t, poses, aspect: this.video.videoWidth / this.video.videoHeight, ...(extras && { extras }) });
-        if (this.wantsLighterModel && (this.options.mayUseLighterModel?.() ?? true)) this.switchToLighterModel();
+        if (slow) this.switchToLighterModel();
       } while (this.gate.done());
     } catch (error) {
       this.gate.reset();
@@ -214,7 +218,6 @@ export class CameraPoseSource implements PoseSource {
 
   /** Loads the light model next to the running one and swaps when it is ready, so tracking never pauses. */
   private switchToLighterModel(): void {
-    this.wantsLighterModel = false;
     const prepare = async () => {
       const lighter = await createBackend({ ...this.detectorOptions(), model: 'lite' });
       // The first frame takes much longer than all others, so it happens before the swap.

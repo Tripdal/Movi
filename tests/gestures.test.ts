@@ -149,6 +149,44 @@ test('several jumps in a row are all counted', () => {
   expect(named('duckStart')).toHaveLength(0);
 });
 
+describe('jumping out of a run', () => {
+  /** Runs and jumps every two seconds, nine times. */
+  const hops = (height: number, bounce: number, fps: number, shift = 0) => play(21, (at) => {
+    const t = at + shift;
+    const jump = Array.from({ length: 9 }, (_, i) => 3 + i * 2.03).find((a) => t > a - 0.05 && t < a + 2 * Math.sqrt((2 * height) / 9.81) + 0.05);
+    return jump === undefined ? running(t, 3.2, bounce) : { lift: jumpLift(t, jump, height) };
+  }, { fps });
+
+  test('a small jump counts as it does when standing', () => {
+    for (const shift of [0, 0.011, 0.023]) {
+      const found = hops(0.1, 0.04, 30, shift).named('jump').length;
+      expect(found).toBeGreaterThanOrEqual(8);
+      expect(found).toBeLessThanOrEqual(9);
+    }
+  });
+  test.each([30, 15, 10])('a bouncy runner is understood as well, at %i pictures per second', (fps) => {
+    const found = hops(0.15, 0.08, fps).named('jump').length;
+    expect(found).toBeGreaterThanOrEqual(8);
+    expect(found).toBeLessThanOrEqual(9);
+  });
+  test('bouncy running alone is no row of jumps', () => {
+    for (const fps of [30, 15, 10]) for (const steps of [2.4, 3.2, 4]) {
+      expect(play(20, (t) => running(t, steps, 0.08), { fps }).named('jump').length).toBeLessThanOrEqual(1);
+    }
+  });
+  test('somebody who runs like a kangaroo is not taken for jumping at every step', () => {
+    for (const fps of [30, 15]) expect(play(20, (t) => running(t, 3.5, 0.12), { fps }).named('jump').length).toBeLessThanOrEqual(6);
+  });
+  test('getting up from a duck in the middle of a run is no jump', () => {
+    const { named } = play(12, (t) => {
+      const squat = 0.7 * (pulse(t, 3, 4, 0.2) + pulse(t, 6, 7, 0.2) + pulse(t, 9, 10, 0.2));
+      return squat > 0.02 ? { squat } : running(t, 3.2, 0.06);
+    });
+    expect(named('duckStart')).toHaveLength(3);
+    expect(named('jump')).toHaveLength(0);
+  });
+});
+
 test('faster running gives a higher runIntensity', () => {
   const measure = (steps: number) => {
     let value = 0;
@@ -245,7 +283,7 @@ describe('several people', () => {
     });
     expect(events.map((e) => e.type)).toEqual(['playerLost', 'playerFound']);
     expect(events[0]!.t).toBeGreaterThan(2300);
-    expect(events[0]!.t).toBeLessThan(3200);
+    expect(events[0]!.t).toBeLessThan(3500);
     expect(events[1]!.t).toBeGreaterThan(6000);
     expect(events[1]!.t).toBeLessThan(7200);
   });
@@ -264,6 +302,12 @@ describe('several people', () => {
     const landmarks = bodyLandmarks(standing());
     for (let t = 5000; t < 6000; t += 33) tracker.process({ t, aspect: 16 / 9, poses: [landmarks] });
     expect(events.at(-1)!.type).toBe('playerFound');
+  });
+
+  test.each([[30, 0.9], [5, 1], [2, 1.8]])('at %i pictures per second, not being seen for %d seconds does not stop the game', (fps, gap) => {
+    let on = false;
+    const { names } = play(8, () => ({}), { fps, setup: () => (on = true), hidePlayer: (t) => on && t > 4 && t < 4 + gap });
+    expect(names).toEqual([]);
   });
 
   test('a dropout of a quarter of a second goes unnoticed', () => {
