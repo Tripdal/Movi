@@ -163,3 +163,111 @@ describe('drawing in the air', () => {
     expect(longest).toBeGreaterThan(12);
   });
 });
+
+/**
+ * Drawing the way a grown-up in a living room really did it (measured in a recording): large and slow, down to the hips,
+ * with short stops in the corners, ten pictures per second and lamps in the background.
+ */
+describe('drawing in a real living room', () => {
+  type Way = [x: number, y: number, stop?: number][];
+  const SHAPES: Record<string, Way> = {
+    zigzag: [[-0.2, 0.85], [1.1, 0.65], [-0.15, -0.75], [0.95, -0.9]],
+    triangle: [[0.45, 0.85], [1.1, -0.85], [-0.3, -0.85], [0.42, 0.8]],
+    vee: [[-0.2, 0.75], [0.4, -0.85], [1.05, 0.75]],
+    circle: Array.from({ length: 25 }, (_, i): [number, number] => [0.45 + 0.7 * Math.sin((i / 24) * 2 * Math.PI), 0.75 * Math.cos((i / 24) * 2 * Math.PI)]),
+  };
+  const REST: [number, number] = [0.85, -0.95];
+
+  /** Several times: raise the hand, wait, draw, let it sink. `corner` is how long the hand stops in every corner. */
+  function series(shape: string, { times = 6, corner = 0.12, speed = 2.6, seed = 1 } = {}) {
+    const rand = random(seed);
+    const keys: { t: number; x: number; y: number }[] = [{ t: 0, x: REST[0], y: REST[1] }];
+    const go = (x: number, y: number, pace: number) => {
+      const last = keys.at(-1)!;
+      keys.push({ t: last.t + Math.hypot(x - last.x, y - last.y) / pace, x, y });
+    };
+    const stop = (seconds: number) => keys.push({ ...keys.at(-1)!, t: keys.at(-1)!.t + seconds });
+    stop(1);
+    for (let n = 0; n < times; n++) {
+      const way = SHAPES[shape]!;
+      const wobble = () => (rand() - 0.5) * 0.16;
+      way.forEach(([x, y], i) => {
+        go(x + wobble() * (shape === 'circle' ? 0.2 : 1), y + wobble() * (shape === 'circle' ? 0.2 : 1), i === 0 ? 4 : speed);
+        if (i === 0) stop(0.45);
+        else if (i < way.length - 1 && shape !== 'circle') stop(corner);
+      });
+      stop(0.4);
+      go(...REST, 3);
+      stop(0.8 + rand() * 0.3);
+    }
+    const at = (t: number) => {
+      const i = Math.max(1, keys.findIndex((k) => k.t >= t));
+      const [a, b] = [keys[i - 1]!, keys[i] ?? keys.at(-1)!];
+      const k = b.t > a.t ? smooth(a.t, b.t, t) : 1;
+      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+    };
+    // Relative to the shoulder instead of the middle between both.
+    return { seconds: keys.at(-1)!.t + 1, motion: (t: number) => ({ rightWrist: { x: at(t).x - 0.36, y: at(t).y, z: 0.45 } }) };
+  }
+
+  /** A lamp on the wall behind the player. The camera takes it for a light in the hand whenever the hand passes by. */
+  const lamps = (...places: [number, number][]): PlayOptions['extras'] => (_t, marks) => {
+    const T = Math.abs(marks[23]!.y - marks[11]!.y);
+    const middle = { x: (marks[11]!.x + marks[12]!.x) / 2, y: (marks[11]!.y + marks[12]!.y) / 2 };
+    for (const [x, y] of places) {
+      const at = { x: middle.x - (x * T) / (16 / 9), y: middle.y - y * T };
+      if (Math.hypot((at.x - marks[20]!.x) * (16 / 9), at.y - marks[20]!.y) < 0.62 * T) return { light: { side: 'right', at, colour: '#ffffff' } };
+    }
+    return undefined;
+  };
+
+  const count = (shape: string, options: Parameters<typeof series>[1], who: PlayOptions) => {
+    const s = series(shape, options);
+    const { events } = play(s.seconds, s.motion, { height: 1.6, distance: 2.6, fps: 15, setup: enable('auto'), ...who });
+    const found = events.flatMap((e) => (e.type === 'drawn' ? [e.shape] : []));
+    return { good: found.filter((f) => f === shape).length, wrong: found.filter((f) => f !== null && f !== shape).length };
+  };
+
+  test.each(Object.keys(SHAPES))('%s: large, slow and down to the hips', (shape) => {
+    const { good, wrong } = count(shape, {}, {});
+    expect(good).toBeGreaterThanOrEqual(5);
+    expect(wrong).toBeLessThanOrEqual(1);
+  });
+  test.each(['zigzag', 'triangle', 'vee'])('%s: thinking for a moment in every corner', (shape) => {
+    const { good, wrong } = count(shape, { corner: 0.4 }, {});
+    expect(good).toBeGreaterThanOrEqual(5);
+    expect(wrong).toBeLessThanOrEqual(1);
+  });
+  test.each(Object.keys(SHAPES))('%s: lamps in the background do not bend the line', (shape) => {
+    const { good, wrong } = count(shape, {}, { extras: lamps([0.1, 1.1], [1.4, 0.2], [0.3, -0.5]) });
+    expect(good).toBeGreaterThanOrEqual(5);
+    expect(wrong).toBeLessThanOrEqual(1);
+  });
+  test.each(Object.keys(SHAPES))('%s: at ten pictures per second', (shape) => {
+    const { good, wrong } = count(shape, {}, { fps: 10 });
+    expect(good).toBeGreaterThanOrEqual(4);
+    expect(wrong).toBeLessThanOrEqual(1);
+  });
+  test('raising a hand and waiting is not a failed drawing', () => {
+    const { events } = play(8, (t) => ({ rightWrist: mix(ARMS.down(1), ARMS.up(1), smooth(1, 1.7, t) - smooth(5, 5.7, t)) }), { fps: 15, setup: enable('auto') });
+    expect(events.filter((e) => e.type === 'drawn')).toEqual([]);
+  });
+  test('a twitching left hand does not keep the right one from drawing', () => {
+    const s = series('zigzag', {});
+    const { events } = play(s.seconds, (t) => ({ ...s.motion(t), leftWrist: { x: -0.4 + 0.12 * Math.sin(t * 5), y: -0.4 + 0.12 * Math.cos(t * 7), z: 0.4 } }), { height: 1.6, distance: 2.6, fps: 15, setup: enable('auto') });
+    expect(events.filter((e) => e.type === 'drawn' && e.shape === 'zigzag').length).toBeGreaterThanOrEqual(5);
+  });
+  test('a light that is really in the hand still draws the line', () => {
+    const s = series('zigzag', { times: 3 });
+    let off = 0;
+    play(s.seconds, s.motion, {
+      height: 1.6, distance: 2.6, setup: enable('auto'),
+      extras: (_t, marks) => ({ light: { side: 'right', at: { x: marks[20]!.x, y: marks[20]!.y - 0.05 }, colour: '#40a0ff' } }),
+      onState: (t, tracker) => {
+        const end = tracker.drawing.line.at(-1);
+        if (t > 4 && end) off = Math.max(off, end.y - tracker.state.hands.right.y);
+      },
+    });
+    expect(off).toBeGreaterThan(0.12);
+  });
+});

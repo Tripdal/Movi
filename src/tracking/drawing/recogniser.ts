@@ -183,12 +183,15 @@ function compare(line: Shape, candidates: readonly string[], into: Map<string, n
   }
 }
 
-/** `trim` also tries the line without its beginning or end, where the hand was only on its way. */
-export function recognise(line: Point[], candidates: readonly string[], trim = true): Match {
+/**
+ * `trim` also tries the line without its beginning or end, where the hand was only on its way. `cost` makes a line less
+ * likely from the start, for example because a part had to be left out.
+ */
+export function recognise(line: Point[], candidates: readonly string[], trim = true, cost = 0): Match {
   const whole = line.length >= 2 ? normalise(line) : null;
   if (!whole) return { shape: null, confidence: 0, scores: [] };
   const best = new Map<string, number>();
-  compare(whole, candidates, best, 0);
+  compare(whole, candidates, best, cost);
   if (trim) {
     // Shares of the way, not of the points, because a slow beginning has many points.
     const way = [0];
@@ -200,7 +203,7 @@ export function recognise(line: Point[], candidates: readonly string[], trim = t
         if (start + end === 0) continue;
         const to = way.findLastIndex((d) => d <= total * (1 - end * TRIM.step)) + 1;
         const part = to - from >= 6 ? normalise(line.slice(from, to)) : null;
-        if (part) compare(part, candidates, best, (start + end) * TRIM.cost);
+        if (part) compare(part, candidates, best, cost + (start + end) * TRIM.cost);
       }
     }
   }
